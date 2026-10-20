@@ -1,0 +1,15 @@
+{
+  "name": "srt-translate",
+  "description": "Subtitle tools for Claude Code: translate .srt files, extract embedded subtitles, fix timing.",
+  "owner": {
+    "name": "josefy",
+    "email": "jwjosefy@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "srt-translate",
+      "source": "./",
+      "description": "Translate .srt subtitles into any language, extract embedded subtitles from mkv/mp4, and fix subtitle timing."
+    }
+  ]
+}

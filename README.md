@@ -1,126 +1,158 @@
 # srt-translate
 
-Traduz qualquer `.srt` para qualquer idioma usando o [Claude Code](https://claude.com/claude-code)
-em modo headless (`claude -p`) como motor de tradução. O Python orquestra tudo: divide em lotes,
-paraleliza, valida, faz cache e remonta a partir do **arquivo original**. Numeração e
-timestamps ficam idênticos por construção.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-- Preserva tags (`<i>`, `<font>`, `{\an8}`), `♪` e `>>`; valida cada fala e reenvia só o que falhou.
-- Encoding (UTF-8/cp1252/latin-1), BOM e quebras de linha detectados; sem tradução, a saída é
-  byte a byte igual à entrada.
-- Cache por lote: interromper e rodar de novo continua de onde parou, sem pagar outra vez.
-- Linhas longas são rebalanceadas em 2 (padrão de 42 caracteres por linha).
-- Glossário e contexto (sinopse, personagens, tom) para manter nomes consistentes numa série.
+Translate any `.srt` into any language, using [Claude Code](https://claude.com/claude-code)
+in headless mode (`claude -p`) as the translation engine. Python does the orchestration:
+batching, parallel calls, validation, caching, and reassembly from the **original file**,
+so cue numbering and timestamps stay identical by construction.
 
-Testado no Windows 11 com Python 3.12, em ~75 mil falas (17 filmes e 2 séries completas).
+- Keeps tags (`<i>`, `<font>`, `{\an8}`), `♪` and `>>`; validates every cue and resends only
+  the ones that failed.
+- Detects encoding (UTF-8/cp1252/latin-1), BOM and line endings; with nothing translated, the
+  output is byte-for-byte identical to the input.
+- Per-batch cache: interrupt and rerun to resume where it stopped, without paying again.
+- Long lines are rebalanced into two (42 characters per line by default).
+- Glossary and context (synopsis, characters, tone) keep names consistent across a series.
+- Also extracts subtitles embedded in `.mkv`/`.mp4` and fixes out-of-sync timing.
 
-## Requisitos
+Tested on Windows 11 with Python 3.12 on ~75k cues (17 movies and 2 complete series).
+
+> The CLI's messages and the `.report.txt` are currently in Portuguese.
+
+## Requirements
 
 - Python 3.10+
-- [Claude Code](https://claude.com/claude-code) instalado e autenticado (`claude` no PATH).
-  No Windows, use a instalação nativa (`claude.exe`); o shim `.cmd` do npm é recusado porque
-  limita a linha de comando a 8191 caracteres.
-- Opcional: [FFmpeg](https://ffmpeg.org/) (`ffmpeg` e `ffprobe` no PATH), para extrair legendas
-  embutidas em `.mkv`/`.mp4`.
+- [Claude Code](https://claude.com/claude-code) installed and logged in (`claude` on PATH).
+  On Windows, use the native install (`claude.exe`); the npm `.cmd` shim is rejected because
+  it limits the command line to 8191 characters.
+- Optional: [FFmpeg](https://ffmpeg.org/) (`ffmpeg` and `ffprobe` on PATH) to extract
+  embedded subtitles.
 
-## Instalação
+## Install
 
-```powershell
-git clone <url-do-repositorio> srt-translate
+```bash
+pip install git+https://github.com/jwjosefy/srt-translate
+srt-translate --version
+```
+
+For development:
+
+```bash
+git clone https://github.com/jwjosefy/srt-translate
 cd srt-translate
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[dev]"
+.venv/bin/python -m pip install -e ".[dev]"     # Windows: .\.venv\Scripts\python
 ```
 
-## Uso
+## Use it from Claude Code (plugin)
 
-```powershell
-python -m srt_translate "FILME.en.srt" --target pt-BR
-# -> FILME.pt-BR.srt  +  FILME.pt-BR.srt.report.txt
+This repository is also a Claude Code plugin. Its skill teaches the agent the whole workflow:
+finding the right source subtitle (next to the video, in `Subs/`, or embedded), estimating
+cost, building a glossary and context for series, checking the report, and fixing timing.
+On first use it asks which language you want to talk in and which language to translate
+into, and saves your answers to memory.
+
+```
+/plugin install srt-translate --marketplace jwjosefy/srt-translate
 ```
 
-Exemplos:
+Then just ask, e.g. "subtitle the movie in D:\Movies\X in Spanish". The skill
+(`skills/srt-translate/SKILL.md`) follows the open Agent Skills format: for other harnesses
+that read `SKILL.md`, copy `skills/srt-translate` into their skills directory. The CLI must
+be installed (see above).
 
-```powershell
-# ver os lotes sem chamar o claude
-python -m srt_translate FILME.srt --target es --dry-run
+## Usage
 
-# com contexto e glossário
-python -m srt_translate FILME.srt --target pt-BR --context sinopse.md --glossary termos.tsv
-
-# origem diferente de inglês, saída explícita
-python -m srt_translate EP01.srt --source pt-BR --target en -o EP01.en.srt
+```bash
+srt-translate "MOVIE.en.srt" --target pt-BR
+# -> MOVIE.pt-BR.srt  +  MOVIE.pt-BR.srt.report.txt
 ```
 
-Principais opções (`--help` mostra todas):
+Examples:
 
-| Opção | Default | |
+```bash
+# show the batches without calling claude
+srt-translate MOVIE.srt --target es --dry-run
+
+# with context and glossary
+srt-translate MOVIE.srt --target pt-BR --context synopsis.md --glossary terms.tsv
+
+# source other than English, explicit output
+srt-translate EP01.srt --source pt-BR --target en -o EP01.en.srt
+```
+
+Main options (`--help` lists all):
+
+| Option | Default | |
 |---|---|---|
-| `--target` | (obrigatória) | código (`pt-BR`, `es`, `ja`...) ou nome livre |
-| `--source` | `en` | idioma de origem |
-| `--model` | `claude-haiku-5-5` | ID fixo, para resultado e cache reprodutíveis |
-| `--jobs` | 3 | chamadas paralelas; cai sozinho em rate limit |
-| `--batch-chars` / `--batch-max-cues` | 8000 / 150 | tamanho do lote |
-| `--context-cues` | 4 | falas vizinhas enviadas como contexto (só leitura) |
-| `--context ARQ` | | sinopse, personagens, tom |
-| `--glossary ARQ.tsv` | | `origem<TAB>destino` (ver `prompts/glossary.example.tsv`) |
-| `--max-budget-usd` | | teto de custo nominal |
-| `--strict` | | não grava a saída se alguma cue falhar |
-| `--max-cpl` / `--no-wrap` | 42 | linhas acima disso são rebalanceadas em 2 (exceto diálogos `- A / - B`) |
-| `--no-out-bom` | | saída UTF-8 sem BOM (o default é com BOM) |
+| `--target` | (required) | code (`pt-BR`, `es`, `ja`...) or a free-form language name |
+| `--source` | `en` | source language |
+| `--model` | `claude-haiku-5-5` | pinned ID, for reproducible results and cache |
+| `--jobs` | 3 | parallel calls; backs off automatically on rate limits |
+| `--batch-chars` / `--batch-max-cues` | 8000 / 150 | batch size |
+| `--context-cues` | 4 | neighboring cues sent as read-only context |
+| `--context FILE` | | synopsis, characters, tone |
+| `--glossary FILE.tsv` | | `source<TAB>target` (see `prompts/glossary.example.tsv`) |
+| `--max-budget-usd` | | nominal cost ceiling |
+| `--strict` | | don't write the output if any cue failed |
+| `--max-cpl` / `--no-wrap` | 42 | longer lines are rebalanced into two (except `- A / - B` dialogue) |
+| `--no-out-bom` | | UTF-8 output without BOM (default is with BOM) |
 | `--no-cache` / `--clear-cache` / `--cache-dir` | | |
 
-Códigos de saída: `0` ok · `1` alguma cue ficou no original (ver relatório) ·
-`2` erro de uso/entrada · `3` erro fatal (auth, modelo inválido, rate limit persistente) ·
-`130` interrompido.
+Exit codes: `0` ok · `1` some cue kept the original text (see the report) ·
+`2` usage/input error · `3` fatal error (auth, invalid model, persistent rate limit) ·
+`130` interrupted.
 
-### Custo e tempo
+### Cost and time
 
-Com o Haiku, um filme de ~1.500 falas leva 1–3 minutos e custa ~US$ 0,03–0,10 (valor nominal
-informado pelo `claude`; com assinatura, o limite prático é o rate limit).
+With Haiku, a ~1,500-cue movie takes 1-3 minutes and costs ~US$0.03-0.10 (nominal cost
+reported by `claude`; on a subscription, the practical limit is the rate limit).
 
-## Legendas embutidas no vídeo
+## Embedded subtitles
 
-`srt-translate extract` extrai uma faixa de legenda de texto (SubRip, ASS, mov_text, WebVTT)
-de um `.mkv`/`.mp4` (precisa do FFmpeg):
+`srt-translate extract` pulls a text subtitle track (SubRip, ASS, mov_text, WebVTT) out of an
+`.mkv`/`.mp4` (requires FFmpeg):
 
-```powershell
-srt-translate extract FILME.mkv --list          # lista as faixas
-srt-translate extract FILME.mkv                 # inglês -> FILME.en.srt
-srt-translate extract FILME.mkv --lang fre      # outro idioma
-srt-translate extract FILME.mkv --stream 3      # faixa específica
+```bash
+srt-translate extract MOVIE.mkv --list          # list the tracks
+srt-translate extract MOVIE.mkv                 # English -> MOVIE.en.srt
+srt-translate extract MOVIE.mkv --lang fre      # another language
+srt-translate extract MOVIE.mkv --stream 3      # a specific track
 ```
 
-Entre várias faixas do idioma, prefere a que não é *forced* nem *SDH*. Quando nenhuma tem
-essas flags (comum), fica com a primeira, que costuma ser a normal; confira com `--list`.
-Na conversão de ASS, as tags `<font>` geradas pelo ffmpeg são removidas (`--keep-style` mantém).
+Among several tracks in the language, it prefers one that is neither *forced* nor *SDH*.
+When no track carries those flags (common), it takes the first one, usually the regular
+track; check with `--list`. When converting ASS, the `<font>` tags ffmpeg adds are removed
+(`--keep-style` keeps them).
 
-## Legenda fora de sincronia
+## Out-of-sync subtitles
 
-`srt-translate resync` corrige os tempos com uma transformação linear (deslocamento e/ou
-velocidade, o caso típico de uma legenda feita para 23,976 fps num vídeo de 25 fps):
+`srt-translate resync` fixes timing with a linear map (shift and/or speed; the classic case is
+a subtitle made for 23.976 fps played over a 25 fps video):
 
-```powershell
-# com outra legenda já sincronizada, do mesmo idioma (as falas iguais servem de âncora)
-srt-translate resync FILME.en.srt --reference Subs\English.srt
+```bash
+# from another subtitle in the same language that is already in sync (shared lines are anchors)
+srt-translate resync MOVIE.en.srt --reference Subs/English.srt
 
-# com tempos medidos no player: tempo no .srt = tempo no vídeo (1 ponto desloca; 2+ também esticam)
-srt-translate resync FILME.en.srt --point 00:00:24,800=00:00:41,900 --point 00:51:01,961=00:53:28,000
+# from times measured in a player: time in the .srt = time in the video
+# (one point shifts; two or more also fix the speed)
+srt-translate resync MOVIE.en.srt --point 00:00:24,800=00:00:41,900 --point 00:51:01,961=00:53:28,000
 
-# aplica a mesma correção à tradução e sobrescreve os dois (guarda .bak)
-srt-translate resync FILME.en.srt --reference Subs\English.srt --apply-to FILME.pt-BR.srt --in-place
+# apply the same fix to the translation and overwrite both (keeps .bak)
+srt-translate resync MOVIE.en.srt --reference Subs/English.srt --apply-to MOVIE.pt-BR.srt --in-place
 ```
 
-Sem `--in-place`, a saída vai para `<nome>.resync.srt`. `--dry-run` só mostra a correção, e
-`--offset`/`--fps 23.976:25` aplicam valores manuais. Se o erro mediano das âncoras passar de
-0,3 s, a diferença não é linear (cortes ou cenas extras) e o comando avisa.
+Without `--in-place`, output goes to `<name>.resync.srt`. `--dry-run` only prints the fix, and
+`--offset` / `--fps 23.976:25` apply manual values. If the median anchor error is above 0.3 s,
+the difference isn't linear (cuts or extra scenes) and the command warns you.
 
-## Séries e lotes
+## Series and batches
 
-Para uma série, escreva um glossário e um contexto uma vez e use em todos os episódios:
+For a series, write a glossary and a context file once and use them for every episode:
 
 ```tsv
-# glossary.tsv: origem<TAB>destino; uma coluna só = manter como está
+# glossary.tsv: source<TAB>target; a single column means "keep as is"
 host	anfitrião
 Man in Black	Homem de Preto
 Delos
@@ -132,66 +164,68 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
     $out = Join-Path $_.DirectoryName "$($_.BaseName).pt-BR.srt"
     if (Test-Path -LiteralPath $out) { return }
     srt-translate extract $_.FullName -o $en --overwrite
-    python -m srt_translate $en --target pt-BR -o $out --glossary glossary.tsv --context context.md
+    srt-translate $en --target pt-BR -o $out --glossary glossary.tsv --context context.md
 }
 ```
 
 ### Jellyfin / Plex
 
-- Nomeie a saída como `<nome do vídeo>.pt-BR.srt` (é o default quando a entrada está ao lado do
-  vídeo); o Jellyfin reconhece como Portuguese (Brazil).
-- O Jellyfin trata `pt-br` e `por` como idiomas diferentes. Se a biblioteca baixa legendas
-  automaticamente em `por` (plugin Open Subtitles), ela vai baixar uma `.por.srt` (geralmente de
-  Portugal) mesmo com a sua `.pt-BR.srt` lá. Tire `Portuguese` dos idiomas de download da biblioteca.
+- Name the output `<video name>.<lang>.srt`, e.g. `.pt-BR.srt` (the default when the input sits
+  next to the video).
+- Jellyfin treats `pt-br` and `por` as different languages. If a library auto-downloads `por`
+  subtitles (Open Subtitles plugin), it will keep fetching a `.por.srt` (often European
+  Portuguese) next to your `.pt-BR.srt`. Remove `Portuguese` from the library's download
+  languages.
 
-## Como funciona
+## How it works
 
-1. **Parse** (`srtio`): detecta encoding (utf-8/cp1252/latin-1), BOM e EOL e guarda as
-   linhas cruas. Serializar sem mudanças reproduz o arquivo byte a byte.
-2. **Lotes** (`chunker`): cues sem nenhuma letra (`♪ ♪`) passam direto. O orçamento
-   é sobre o tamanho **serializado** em JSON. Cada lote leva as falas vizinhas
-   como contexto.
-3. **Chamada** (`claude`): `claude -p --tools "" --safe-mode --no-session-persistence
-   --system-prompt <regras> --output-format json --json-schema <schema> <prompt>`.
-   O prompt vai por argv (limite de 30.000 chars, verificado antes; se passar, o lote é
-   dividido). Roda num cwd temporário e nunca usa `shell=True`.
-4. **Validação por cue** (`verify`): cada tradução precisa manter `{\an8}`, `♪`, `>>` e as
-   tags HTML (balanceadas). Só as cues faltantes ou inválidas são reenviadas. Se a
-   resposta volta igual ao original (idioma errado), há um único reenvio. Se um grupo não
-   converge, ele é subdividido. Em último caso, a cue fica no original e entra no
-   relatório.
-5. **Cache** (`.cache/`): por lote, com chave que inclui textos, contexto, idiomas,
-   modelo, prompt, schema, glossário e `--context`. Reexecutar retoma de onde parou.
-6. **Saída**: linhas acima de `--max-cpl` são rebalanceadas em 2 (`layout`; o cache guarda
-   o texto cru). UTF-8 (com BOM), EOL do original. O arquivo final é relido e conferido
-   (nº de cues, numeração e timings) antes de ser gravado.
+1. **Parse** (`srtio`): detects encoding (utf-8/cp1252/latin-1), BOM and EOL, and keeps the
+   raw lines. Serializing without changes reproduces the file byte for byte.
+2. **Batches** (`chunker`): cues without any letter (`♪ ♪`) pass through. The budget is
+   measured on the **serialized** JSON size. Each batch carries neighboring cues as context.
+3. **Call** (`claude`): `claude -p --tools "" --safe-mode --no-session-persistence
+   --system-prompt <rules> --output-format json --json-schema <schema> <prompt>`.
+   The prompt goes through argv (30,000-char limit, checked beforehand; larger batches are
+   split). Runs in a temporary cwd and never uses `shell=True`.
+4. **Per-cue validation** (`verify`): each translation must keep `{\an8}`, `♪`, `>>` and
+   balanced HTML tags. Only missing or invalid cues are resent. If a response comes back
+   identical to the original (wrong language), it is resent once. Groups that don't
+   converge are split. As a last resort the cue keeps its original text and is listed in
+   the report.
+5. **Cache** (`.cache/`): per batch, keyed on texts, context, languages, model, prompt,
+   schema, glossary and `--context`. Rerunning resumes where it stopped.
+6. **Output**: lines longer than `--max-cpl` are rebalanced into two (`layout`; the cache
+   keeps the raw text). UTF-8 (with BOM), original EOL. The final file is re-read and checked
+   (cue count, numbering and timings) before it is written.
 
-O relatório lista as cues que falharam e traz avisos de CPL (>42 chars/linha), CPS
-(>21 chars/s, só quando a tradução fica bem pior que o original) e cues que voltaram iguais
-ao original. Se mais de 30% voltarem iguais, aparece um alerta (o arquivo provavelmente já
-está no idioma de destino).
+The report lists failed cues and warns about CPL (>42 chars/line), CPS (>21 chars/s, only
+when the translation is clearly worse than the original) and cues that came back unchanged.
+If more than 30% came back unchanged, it shows an alert (the file is probably already in the
+target language).
 
-## Estrutura
+## Layout
 
 ```
-srt_translate/      o pacote (cli, srtio, chunker, prompt, claude, cache, pipeline, verify, layout,
-                    extract, resync)
-  prompts/system.txt  regras do tradutor (entram no hash do cache)
-scripts/            extract_srt.py (atalho para `srt-translate extract`)
+srt_translate/      the package (cli, srtio, chunker, prompt, claude, cache, pipeline, verify,
+                    layout, extract, resync)
+  prompts/system.txt  translator rules (part of the cache key)
+skills/             Claude Code skill (srt-translate/SKILL.md)
+.claude-plugin/     plugin and marketplace manifests
+scripts/            extract_srt.py (shortcut for `srt-translate extract`)
 prompts/            glossary.example.tsv
-tests/              testes offline (usam tests/fake_claude.py no lugar do claude)
-docs/               plano e histórico de decisões (PLAN.v2.md, seção 14: desvios e resultados)
+tests/              offline tests (tests/fake_claude.py stands in for claude)
+docs/               design plan and decision log, in Portuguese (PLAN.v2.md, section 14)
 ```
 
-## Testes
+## Tests
 
-```powershell
-python -m pytest            # offline, usa tests/fake_claude.py
-python -m pytest -m live    # 1 chamada real ao claude
+```bash
+python -m pytest            # offline, uses tests/fake_claude.py
+python -m pytest -m live    # one real call to claude
 ```
 
-`SRT_REAL_FILE=caminho.srt` ativa o teste de round-trip com um arquivo real.
+`SRT_REAL_FILE=path.srt` enables the round-trip test on a real file.
 
-## Licença
+## License
 
 [MIT](LICENSE)

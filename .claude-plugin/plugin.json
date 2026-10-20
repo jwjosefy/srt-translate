@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "srt-translate",
+  "version": "0.2.0",
+  "description": "Translate .srt subtitles into any language, extract embedded subtitles from mkv/mp4, and fix subtitle timing, using the srt-translate CLI.",
+  "author": {
+    "name": "josefy",
+    "email": "jwjosefy@gmail.com"
+  },
+  "homepage": "https://github.com/jwjosefy/srt-translate",
+  "repository": "https://github.com/jwjosefy/srt-translate",
+  "license": "MIT",
+  "keywords": ["subtitles", "srt", "translation", "legendas", "ffmpeg"],
+  "skills": ["./skills/"]
+}
