@@ -1,0 +1,1 @@
+{"type":"result","subtype":"success","is_error":true,"api_error_status":429,"total_cost_usd":0,"result":"API Error: Rate limit reached. Please try again later.","terminal_reason":"api_error"}
