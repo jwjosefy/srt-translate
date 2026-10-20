@@ -376,7 +376,8 @@ reais têm números repetidos, fora de ordem ou faltando.
 | EOL do original | EOL **majoritário** quando o arquivo é misto | `Primer\Subs\3_English.srt` tem 4700 LF + 787 CRLF |
 | §12: só avisar CPL | **rebalanceia em 2 linhas** linhas > `--max-cpl` (exceto diálogos); `--no-wrap` desliga | no Tuner o modelo juntou linhas (24 cues > 42 chars → 4) |
 | aviso CPS > 21 | só se a tradução passar de 21 **e** ficar >15% acima do original | o EN do DD já tem 496 cues > 21 CPS; o aviso puro era ruído (570 → ~235) |
-| — | `scripts/extract_srt.py`: extrai a legenda embutida (mkv/mp4) via ffprobe + ffmpeg | boa parte da biblioteca só tinha a legenda em inglês dentro do vídeo |
+| — | `srt-translate extract` (antes `scripts/extract_srt.py`): extrai a legenda embutida (mkv/mp4) via ffprobe + ffmpeg | boa parte da biblioteca só tinha a legenda em inglês dentro do vídeo |
+| — | `srt-translate resync`: corrige tempos (t' = a·t + b) por legenda de referência, pontos medidos ou fps; `--apply-to` leva a correção à tradução | legenda feita para 23,976 fps num vídeo de 25 fps (Primer) |
 
 ### Resultados
 

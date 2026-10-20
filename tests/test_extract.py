@@ -1,10 +1,6 @@
-import importlib.util
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "extract_srt.py"
-spec = importlib.util.spec_from_file_location("extract_srt", SCRIPT)
-extract_srt = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(extract_srt)
+from srt_translate import extract as extract_srt
 
 
 def stream(index, codec="subrip", lang="eng", **disposition):
@@ -36,3 +32,15 @@ def test_describe():
     s = stream(3, hearing_impaired=1)
     s["tags"]["title"] = "SDH"
     assert extract_srt.describe(s) == "#3 subrip lang=eng title='SDH' hearing_impaired"
+
+
+def test_default_output_uses_short_language_code():
+    assert extract_srt.default_output(Path("Movie.mkv"), stream(2)) == Path("Movie.en.srt")
+    assert extract_srt.default_output(Path("Movie.mkv"), stream(2, lang="jpn")) == Path("Movie.jpn.srt")
+
+
+def test_cli_dispatches_extract(capsys):
+    from srt_translate import cli
+    # sem ffmpeg no PATH ou sem o arquivo, sai com erro de uso (2) em vez de tentar traduzir
+    assert cli.main(["extract", "missing-file.mkv", "--list"]) == 2
+    assert "erro:" in capsys.readouterr().err

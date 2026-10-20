@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, srtio
+from . import __version__, extract, resync, srtio
 from .cache import Cache
 from .chunker import Chunker, serialized_size
 from .claude import ClaudeError, ClaudeRunner, resolve_command
@@ -16,6 +16,7 @@ from .prompt import FILENAME_LANG_CODES, build_payload, build_user_prompt, syste
 from .verify import build_report, structural_check, untranslated_alert
 
 EXIT_OK, EXIT_PARTIAL, EXIT_USAGE, EXIT_FATAL, EXIT_INTERRUPTED = 0, 1, 2, 3, 130
+SUBCOMMANDS = {"extract": extract.main, "resync": resync.main}
 
 
 def default_cache_dir() -> Path:
@@ -51,7 +52,9 @@ def load_glossary(path: Path) -> dict[str, str]:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="srt-translate",
-        description="Traduz um .srt para qualquer idioma usando o claude CLI (headless).")
+        description="Traduz um .srt para qualquer idioma usando o claude CLI (headless).",
+        epilog="outros comandos: 'srt-translate extract VIDEO' (legenda embutida em mkv/mp4) e "
+               "'srt-translate resync SRT' (corrige tempos). Use --help em cada um.")
     p.add_argument("input", type=Path, help="arquivo .srt de entrada")
     p.add_argument("--target", required=True, help="idioma de destino: código (pt-BR, es, ja) ou nome livre")
     p.add_argument("--source", default="en", help="idioma de origem (default: en)")
@@ -96,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in SUBCOMMANDS:
+        return SUBCOMMANDS[argv[0]](argv[1:])
     args = build_parser().parse_args(argv)
 
     if not args.input.is_file():
