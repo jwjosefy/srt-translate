@@ -1,9 +1,10 @@
 # srt-translate
 
-[English](README.md) · **Português (Brasil)**
+[English](README.md) · **Português (Brasil)** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · [简体中文](README.zh-CN.md)
 
-Traduz qualquer `.srt` para qualquer idioma usando o [Claude Code](https://claude.com/claude-code)
-em modo headless (`claude -p`) como motor de tradução. O Python orquestra tudo: divide em lotes,
+Traduz qualquer `.srt` para qualquer idioma usando um harness de agente como motor de
+tradução: [Claude Code](https://claude.com/claude-code) (padrão), Codex, OpenCode, ou
+qualquer comando (`--engine generic`). O Python orquestra tudo: divide em lotes,
 paraleliza, valida, faz cache e remonta a partir do **arquivo original**. Numeração e
 timestamps ficam idênticos por construção.
 
@@ -13,15 +14,20 @@ timestamps ficam idênticos por construção.
 - Cache por lote: interromper e rodar de novo continua de onde parou, sem pagar outra vez.
 - Linhas longas são rebalanceadas em 2 (padrão de 42 caracteres por linha).
 - Glossário e contexto (sinopse, personagens, tom) para manter nomes consistentes numa série.
+- Também extrai legendas embutidas em `.mkv`/`.mp4` e corrige tempos fora de sincronia.
 
 Testado no Windows 11 com Python 3.12, em ~75 mil falas (17 filmes e 2 séries completas).
 
 ## Requisitos
 
-- Python 3.10+
-- [Claude Code](https://claude.com/claude-code) instalado e autenticado (`claude` no PATH).
-  No Windows, use a instalação nativa (`claude.exe`); o shim `.cmd` do npm é recusado porque
-  limita a linha de comando a 8191 caracteres.
+- Python 3.11+
+- Um harness de agente instalado e autenticado: [Claude Code](https://claude.com/claude-code)
+  (`claude`, padrão), [Codex](https://github.com/openai/codex) (`codex`),
+  [OpenCode](https://opencode.ai) (`opencode`), ou qualquer comando via
+  `--engine generic --engine-cmd "..."`.
+  No Windows, prefira instalações nativas quando o prompt vai por argv (Claude): o shim
+  `.cmd` do npm limita a linha de comando a 8191 caracteres. Motores que leem o prompt do
+  stdin (Codex, OpenCode, generic) aceitam o shim.
 - Opcional: [FFmpeg](https://ffmpeg.org/) (`ffmpeg` e `ffprobe` no PATH), para extrair legendas
   embutidas em `.mkv`/`.mp4`.
 
@@ -41,21 +47,47 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
-## Uso com o Claude Code (plugin)
+## Setup e configuração
 
-O repositório também é um plugin do Claude Code com uma skill que ensina o agente a usar a
-ferramenta: achar a legenda certa (ao lado do vídeo, em `Subs/` ou embutida), estimar o custo,
-montar glossário e contexto para séries, conferir o relatório e corrigir sincronia. Na primeira
-vez, ela pergunta em que idioma você prefere conversar e para qual idioma traduzir, e guarda as
-respostas na memória.
+Rode o wizard uma vez para escolher motor, modelo e idiomas:
+
+```powershell
+srt-translate setup
+# não interativo (agentes, scripts):
+srt-translate setup --engine codex --model gpt-5.4 --target pt-BR --ui pt-BR --yes
+```
+
+Os valores ficam num TOML (`%APPDATA%\srt-translate\config.toml` no Windows,
+`~/.config/srt-translate/config.toml` no resto) e valem em toda rodada até serem
+sobrepostos:
+
+```powershell
+srt-translate config show --origins   # valores efetivos e de onde veio cada um
+srt-translate config set target_language es
+srt-translate config get engine
+```
+
+Precedência: flag > env (`SRT_TRANSLATE_*`) > `.srt-translate.toml` do projeto > config do
+usuário > default. `--target`, `--engine`, `--model`, `--jobs`, `--ui-language`,
+`--glossary` e `--context` sobrepõem só para aquela rodada; `--no-config` ignora os dois
+arquivos.
+
+## Uso com um agente (skill/plugin)
+
+A skill ensina o agente ao fluxo completo: achar a legenda certa (ao lado do vídeo, em
+`Subs/` ou embutida), estimar o custo, montar glossário e contexto para séries, conferir o
+relatório e corrigir sincronia. As preferências de idioma ficam na config do próprio
+`srt-translate`, então a mesma memória funciona entre harnesses.
+
+Claude Code (plugin):
 
 ```
 /plugin install srt-translate --marketplace jwjosefy/srt-translate
 ```
 
-Depois é só pedir, por exemplo: "legenda o filme em D:\Filmes\X em pt-BR". A skill
-(`skills/srt-translate/SKILL.md`) segue o formato aberto de Agent Skills; em outras ferramentas
-que leem `SKILL.md`, copie a pasta `skills/srt-translate` para o diretório de skills delas.
+Qualquer harness que leia `AGENTS.md` (Codex, OpenCode, ...) pega o `AGENTS.md` do
+repositório; para os que leem `SKILL.md`, copie `skills/srt-translate` para o diretório de
+skills deles. Depois é só pedir, por exemplo: "legenda o filme em D:\Filmes\X em pt-BR".
 O CLI precisa estar instalado (seção acima).
 
 ## Uso
@@ -68,8 +100,12 @@ srt-translate "FILME.en.srt" --target pt-BR
 Exemplos:
 
 ```powershell
-# ver os lotes sem chamar o claude
+# ver os lotes sem chamar o motor
 srt-translate FILME.srt --target es --dry-run
+
+# outro motor só nesta rodada
+srt-translate FILME.srt --target pt-BR --engine codex
+srt-translate FILME.srt --target pt-BR --engine generic --engine-cmd "ollama run qwen3"
 
 # com contexto e glossário
 srt-translate FILME.srt --target pt-BR --context sinopse.md --glossary termos.tsv
@@ -82,18 +118,22 @@ Principais opções (`--help` mostra todas):
 
 | Opção | Default | |
 |---|---|---|
-| `--target` | (obrigatória) | código (`pt-BR`, `es`, `ja`...) ou nome livre |
+| `--target` | config | código (`pt-BR`, `es`, `ja`...) ou nome livre |
 | `--source` | `en` | idioma de origem |
-| `--model` | `claude-haiku-5-5` | ID fixo, para resultado e cache reprodutíveis |
-| `--jobs` | 3 | chamadas paralelas; cai sozinho em rate limit |
+| `--engine` | config (`claude`) | `claude`, `codex`, `opencode`, `generic` |
+| `--engine-cmd` | nome do motor | executável ou comando (obrigatório no `generic`) |
+| `--model` | config ou padrão do motor | ID fixo, para resultado e cache reprodutíveis |
+| `--jobs` | config ou 3 | chamadas paralelas; cai sozinho em rate limit |
 | `--batch-chars` / `--batch-max-cues` | 8000 / 150 | tamanho do lote |
 | `--context-cues` | 4 | falas vizinhas enviadas como contexto (só leitura) |
-| `--context ARQ` | | sinopse, personagens, tom |
-| `--glossary ARQ.tsv` | | `origem<TAB>destino` (ver `prompts/glossary.example.tsv`) |
-| `--max-budget-usd` | | teto de custo nominal |
+| `--context ARQ` | config | sinopse, personagens, tom |
+| `--glossary ARQ.tsv` | config | `origem<TAB>destino` (ver `prompts/glossary.example.tsv`) |
+| `--max-budget-usd` | | teto de custo nominal (só quando o motor informa custo) |
 | `--strict` | | não grava a saída se alguma cue falhar |
 | `--max-cpl` / `--no-wrap` | 42 | linhas acima disso são rebalanceadas em 2 (exceto diálogos `- A / - B`) |
 | `--no-out-bom` | | saída UTF-8 sem BOM (o default é com BOM) |
+| `--ui-language` | config (`pt-BR`) | idioma das mensagens/relatório/help: `en`, `pt-BR`, `es`, `fr`, `de`, `hi`, `ar`, `zh-CN` |
+| `--config` / `--no-config` | | usa outro arquivo / ignora os arquivos de config |
 | `--no-cache` / `--clear-cache` / `--cache-dir` | | |
 
 Códigos de saída: `0` ok · `1` alguma cue ficou no original (ver relatório) ·
@@ -103,7 +143,9 @@ Códigos de saída: `0` ok · `1` alguma cue ficou no original (ver relatório) 
 ### Custo e tempo
 
 Com o Haiku, um filme de ~1.500 falas leva 1–3 minutos e custa ~US$ 0,03–0,10 (valor nominal
-informado pelo `claude`; com assinatura, o limite prático é o rate limit).
+informado pelo `claude`; com assinatura, o limite prático é o rate limit). O custo só aparece
+quando o motor informa: o Claude informa; Codex/OpenCode/generic hoje não, então
+`--max-budget-usd` não tem efeito neles (a ferramenta avisa).
 
 ## Legendas embutidas no vídeo
 
@@ -177,10 +219,12 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
 2. **Lotes** (`chunker`): cues sem nenhuma letra (`♪ ♪`) passam direto. O orçamento
    é sobre o tamanho **serializado** em JSON. Cada lote leva as falas vizinhas
    como contexto.
-3. **Chamada** (`claude`): `claude -p --tools "" --safe-mode --no-session-persistence
-   --system-prompt <regras> --output-format json --json-schema <schema> <prompt>`.
-   O prompt vai por argv (limite de 30.000 chars, verificado antes; se passar, o lote é
-   dividido). Roda num cwd temporário e nunca usa `shell=True`.
+3. **Chamada** (`engines/`): cada adapter chama seu harness em modo headless. Claude:
+   `claude -p --tools "" --safe-mode --no-session-persistence --system-prompt <regras>
+   --output-format json --json-schema <schema> <prompt>` (prompt por argv, limite de
+   30.000 chars verificado antes; se passar, o lote é dividido). Codex (`codex exec`),
+   OpenCode (`opencode run`) e comandos genéricos recebem o prompt por stdin e podem usar
+   o suporte a schema do próprio harness. Roda num cwd temporário e nunca usa `shell=True`.
 4. **Validação por cue** (`verify`): cada tradução precisa manter `{\an8}`, `♪`, `>>` e as
    tags HTML (balanceadas). Só as cues faltantes ou inválidas são reenviadas. Se a
    resposta volta igual ao original (idioma errado), há um único reenvio. Se um grupo não
@@ -200,22 +244,25 @@ está no idioma de destino).
 ## Estrutura
 
 ```
-srt_translate/      o pacote (cli, srtio, chunker, prompt, claude, cache, pipeline, verify, layout,
-                    extract, resync)
+srt_translate/      o pacote (cli, config, setup_cmd, config_cmd, srtio, chunker, prompt,
+                    cache, pipeline, verify, layout, extract, resync)
+  engines/            adapters de motor (claude, codex, opencode, generic) + contrato comum
   prompts/system.txt  regras do tradutor (entram no hash do cache)
+  i18n.py             mensagens da interface (en, pt-BR, es, fr, de, hi, ar, zh-CN)
+skills/             Agent Skill portátil (srt-translate/SKILL.md)
+.claude-plugin/     manifesto do plugin e do marketplace do Claude Code
+AGENTS.md           instruções para Codex/OpenCode/outros harnesses que leem AGENTS.md
 scripts/            extract_srt.py (atalho para `srt-translate extract`)
-skills/             skill do Claude Code (srt-translate/SKILL.md)
-.claude-plugin/     manifesto do plugin e do marketplace
 prompts/            glossary.example.tsv
-tests/              testes offline (usam tests/fake_claude.py no lugar do claude)
+tests/              testes offline (fake_claude.py / fake_generic.py no lugar dos motores)
 docs/               plano e histórico de decisões (PLAN.v2.md, seção 14: desvios e resultados)
 ```
 
 ## Testes
 
 ```powershell
-python -m pytest            # offline, usa tests/fake_claude.py
-python -m pytest -m live    # 1 chamada real ao claude
+python -m pytest            # offline, usa fake_claude.py / fake_generic.py
+python -m pytest -m live    # 1 chamada real ao motor configurado
 ```
 
 `SRT_REAL_FILE=caminho.srt` ativa o teste de round-trip com um arquivo real.

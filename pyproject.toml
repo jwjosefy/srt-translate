@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "srt-translate"
-version = "0.2.0"
-description = "Translate .srt subtitles into any language using the claude CLI (headless), plus subtitle extraction and resync."
+version = "0.3.0"
+description = "Translate .srt subtitles into any language using an agent harness (Claude Code, Codex, OpenCode or any command), plus subtitle extraction and resync."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
-keywords = ["srt", "subtitles", "legendas", "translation", "claude"]
+requires-python = ">=3.11"
+keywords = ["srt", "subtitles", "legendas", "translation", "claude", "codex", "opencode", "agent"]
 dependencies = []
 
 [project.optional-dependencies]
@@ -19,12 +19,12 @@ dev = ["pytest>=8"]
 srt-translate = "srt_translate.cli:main"
 
 [tool.setuptools]
-packages = ["srt_translate"]
+packages = ["srt_translate", "srt_translate.engines"]
 
 [tool.setuptools.package-data]
 srt_translate = ["prompts/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["live: chama o claude de verdade (gasta API); rode com -m live"]
+markers = ["live: chama o motor de verdade (gasta API); rode com -m live"]
 addopts = "-m 'not live'"

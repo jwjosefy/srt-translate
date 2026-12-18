@@ -8,9 +8,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
-from . import claude as cl
 from .cache import Cache, make_key
 from .chunker import Batch, Chunker
+from .engines.base import (ARGV_TOO_LONG, AUTH, FATAL, RATE_LIMIT, EngineError, EngineResult)
+from .i18n import t
 from .layout import rewrap
 from .prompt import (PROMPT_VERSION, SCHEMA_VERSION, build_payload, build_user_prompt, relevant_glossary,
                      system_prompt_hash)
@@ -25,7 +26,8 @@ ECHO_BATCH_RATIO = 0.3
 class Options:
     source: str = "en"
     target: str = "pt-BR"
-    model: str = "claude-haiku-5-5"
+    engine: str = "claude"
+    model: str | None = "claude-haiku-5-5"
     jobs: int = 3
     batch_chars: int = 8000
     batch_max_cues: int = 150
@@ -57,6 +59,7 @@ class Stats:
     failed_calls: int = 0
     rate_limits: int = 0
     cost_usd: float = 0.0
+    cost_reported: bool = False
     elapsed: float = 0.0
 
 
@@ -119,7 +122,7 @@ class Limiter:
 
 
 class Pipeline:
-    def __init__(self, srt: SrtFile, runner: cl.ClaudeRunner, cache: Cache, opts: Options,
+    def __init__(self, srt: SrtFile, runner: Engine, cache: Cache, opts: Options,
                  log=None):
         self.srt = srt
         self.runner = runner
@@ -133,6 +136,8 @@ class Pipeline:
         self._budget_hit = False
         self._log = log or (lambda msg: print(msg, file=sys.stderr, flush=True))
         self._sys_hash = system_prompt_hash()
+        if opts.max_budget_usd is not None and not getattr(runner, "reports_cost", True):
+            self._log(t("pipeline.cost_warning"))
 
     # ---------- execução ----------
 
@@ -159,9 +164,10 @@ class Pipeline:
                     continue
                 texts.update(done)
                 failures.extend(failed)
-                tag = " (cache)" if from_cache else ""
-                fail = f", {len(failed)} falharam" if failed else ""
-                self._log(f"[{k}/{len(batches)}] lote {b.number}: {len(done)}/{len(b.cues)} cues{tag}{fail}")
+                cache_tag = t("pipeline.batch_cache") if from_cache else ""
+                fail_tag = t("pipeline.batch_fail", n=len(failed)) if failed else ""
+                self._log(t("pipeline.batch_line", k=k, total=len(batches), number=b.number,
+                            done=len(done), cues=len(b.cues), cache=cache_tag, fail=fail_tag))
         except KeyboardInterrupt:
             self._stop.set()
             raise
@@ -189,8 +195,8 @@ class Pipeline:
         before, after = self.chunker.context_for(batch.cues)
         o = self.opts
         return make_key(
-            schema=SCHEMA_VERSION, prompt=PROMPT_VERSION, system=self._sys_hash, model=o.model,
-            source=o.source, target=o.target,
+            schema=SCHEMA_VERSION, prompt=PROMPT_VERSION, system=self._sys_hash, engine=o.engine,
+            model=o.model, source=o.source, target=o.target,
             cues=[[c.pos, c.text] for c in batch.cues],
             before=[c.text for c in before], after=[c.text for c in after],
             glossary=relevant_glossary(o.glossary, before + batch.cues + after),
@@ -229,10 +235,10 @@ class Pipeline:
                 result = self._call(prompt)
             except _BudgetExceeded:
                 for c in pending:
-                    reasons[c.pos] = "teto de custo (--max-budget-usd) atingido"
+                    reasons[c.pos] = t("pipeline.budget_reason")
                 return
-            except cl.ClaudeError as e:
-                if e.kind == cl.ARGV_TOO_LONG:
+            except EngineError as e:
+                if e.kind == ARGV_TOO_LONG:
                     if len(pending) > 1:
                         self._split(pending, done, reasons, key)
                         return
@@ -241,26 +247,27 @@ class Pipeline:
                         continue
                     reasons[pending[0].pos] = e.message
                     return
-                if e.kind in (cl.AUTH, cl.FATAL):
+                if e.kind in (AUTH, FATAL):
                     raise FatalError(e.message) from None
                 attempts += 1
                 for c in pending:
                     reasons[c.pos] = e.message
                 if self.opts.verbose:
-                    self._log(f"  falha ({e.kind}), tentativa {attempts}/{self.opts.retries + 1}: {e.message}")
+                    self._log(t("pipeline.attempt_failed", kind=e.kind,
+                                attempt=attempts, total=self.opts.retries + 1, message=e.message))
                 if attempts <= self.opts.retries and self._stop.wait(self.opts.retry_backoff * attempts):
                     raise _Stopped
                 continue
 
             attempts += 1
             by_id: dict[int, str] = {}
-            for t in result.translations:
-                by_id.setdefault(t["id"], t["text"])
+            for item in result.translations:
+                by_id.setdefault(item["id"], item["text"])
             still = []
             accepted: dict[int, str] = {}
             for c in pending:
                 tr = by_id.get(c.pos)
-                reason = "ausente na resposta" if tr is None else check_cue(c.text, tr)
+                reason = t("pipeline.missing") if tr is None else check_cue(c.text, tr)
                 if reason:
                     reasons[c.pos] = reason
                     still.append(c)
@@ -279,8 +286,8 @@ class Pipeline:
             if accepted:
                 self.cache.put(key, done)
             if still and self.opts.verbose:
-                self._log(f"  {len(still)} cue(s) reenviada(s): "
-                          + "; ".join(f"#{c.srt_index} {reasons[c.pos]}" for c in still[:5]))
+                detail = "; ".join(f"#{c.srt_index} {reasons[c.pos]}" for c in still[:5])
+                self._log(t("pipeline.resent", n=len(still), detail=detail))
             pending = still
 
         if len(pending) > 1:
@@ -302,7 +309,7 @@ class Pipeline:
         self._solve(cues[:mid], done, reasons, key)
         self._solve(cues[mid:], done, reasons, key)
 
-    def _call(self, prompt: str) -> cl.ClaudeResult:
+    def _call(self, prompt: str) -> EngineResult:
         waits = 0
         while True:
             if self._stop.is_set():
@@ -311,29 +318,30 @@ class Pipeline:
             with self.limiter:
                 try:
                     result = self.runner.run(prompt)
-                except cl.ClaudeError as e:
+                except EngineError as e:
                     err = e
                 else:
                     self.limiter.success()
                     with self._lock:
                         self.stats.calls += 1
-                        self.stats.cost_usd += result.cost_usd
+                        if result.cost_usd is not None:
+                            self.stats.cost_usd += result.cost_usd
+                            self.stats.cost_reported = True
                     return result
             with self._lock:
-                if err.kind != cl.ARGV_TOO_LONG:
+                if err.kind != ARGV_TOO_LONG:
                     self.stats.calls += 1
                     self.stats.failed_calls += 1
-            if err.kind != cl.RATE_LIMIT:
+            if err.kind != RATE_LIMIT:
                 raise err
             self.limiter.rate_limited()
             waits += 1
             with self._lock:
                 self.stats.rate_limits += 1
             if waits > self.opts.max_rate_limit_waits:
-                raise FatalError(f"rate limit persistente após {waits - 1} esperas: {err.message}. "
-                                 "O progresso está no cache; rode de novo mais tarde.")
+                raise FatalError(t("pipeline.rate_limit_fatal", waits=waits - 1, message=err.message))
             delay = self.opts.rate_limit_waits[min(waits, len(self.opts.rate_limit_waits)) - 1]
-            self._log(f"  rate limit; aguardando {delay:g}s (paralelismo agora {self.limiter.capacity})")
+            self._log(t("pipeline.rate_limit_wait", delay=delay, capacity=self.limiter.capacity))
             if self._stop.wait(delay):
                 raise _Stopped
 

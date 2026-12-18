@@ -5,9 +5,10 @@ description: Translate .srt subtitles for movies and TV series into any language
 
 # srt-translate
 
-`srt-translate` translates `.srt` files with `claude -p` (headless Claude Code) as the
-engine, while Python handles batching, validation, caching and reassembly. Numbering and
-timestamps are copied from the original file, so a translation never changes timing.
+`srt-translate` translates `.srt` files with an agent harness (Claude Code, Codex,
+OpenCode, or any command) as the engine, while Python handles batching, validation,
+caching and reassembly. Numbering and timestamps are copied from the original file, so
+a translation never changes timing.
 
 Commands:
 
@@ -21,38 +22,46 @@ Run any command with `--help` for all options.
 
 ## 0. Language preferences (do this first)
 
-Two preferences shape every interaction. Look for them in your persistent memory before
-asking anything (in Claude Code: the memory directory / `CLAUDE.md`; in other harnesses,
-whatever persistent memory they offer).
+Two preferences shape every interaction: the language you talk to the user in
+(`ui_language`) and the default output language (`target_language`). They live in
+srt-translate's own config, which is shared by every harness:
 
-1. **The user's language.** If no preference is saved and the user writes in a language
-   other than English, ask once, in that language, whether you should keep talking to them
-   in it (for example: "Quer que eu continue em português do Brasil?"). If they confirm,
-   save it to memory (e.g. "srt-translate: talk to the user in pt-BR") and use that
-   language for every message, question and summary from then on. If they decline, use
-   English and save that choice instead, so you don't ask again.
-2. **The default target language.** If the request names a target language, use it.
-   Otherwise, if a default is saved, use it and say which one you are using. If neither,
-   ask which language to translate into before running anything (suggest the user's own
-   language as the likely answer), then offer to save the answer as the default.
+```bash
+srt-translate config show --json
+```
 
-If your harness has no persistent memory, follow the same rules for the current session
-only and do not claim to have saved anything.
+1. **The user's language.** If `ui_language` is missing and the user writes in a
+   language other than English, ask once, in that language, whether you should keep
+   talking to them in it. If they confirm, save it (`srt-translate config set
+   ui_language pt-BR`) and use it from then on. If they decline, save `en`.
+2. **The default target language.** If the request names a target, use it. Otherwise
+   use `target_language` if set (say which one you are using). If neither, ask before
+   running anything (suggest the user's own language), then offer to save it with
+   `srt-translate config set target_language <code>`.
+
+`--target` and `--ui-language` override the config for a single run. If the config
+cannot be written, apply the choice for this session only and say so.
 
 ## 1. Check the setup
 
 ```bash
-srt-translate --version   # the tool
-claude --version          # the translation engine; must be logged in
-ffprobe -version          # only needed for `extract` and video durations
+srt-translate --version      # the tool
+srt-translate config show    # engine, model and default languages
+claude --version             # (or codex/opencode) the engine; must be logged in
+ffprobe -version             # only needed for `extract` and video durations
 ```
 
 If something is missing, tell the user how to install it instead of working around it:
 
 - srt-translate: `pip install git+https://github.com/jwjosefy/srt-translate`
-- Claude Code: https://claude.com/claude-code (on Windows, the native `claude.exe`; the
-  npm `.cmd` shim is rejected because it limits the command line to 8191 characters)
+- An agent harness: [Claude Code](https://claude.com/claude-code),
+  [Codex](https://github.com/openai/codex), [OpenCode](https://opencode.ai), or any
+  command via `--engine generic --engine-cmd "..."` (on Windows, prefer native
+  installs: the npm `.cmd` shim caps the command line at 8191 characters when the
+  prompt goes through argv)
 - FFmpeg: https://ffmpeg.org/download.html
+
+Run `srt-translate setup` to choose the engine, model and languages once.
 
 ## 2. Find the right source subtitle
 
@@ -80,10 +89,12 @@ folder: media servers index every `.srt` they find.
 
 ## 3. Estimate and confirm
 
-`srt-translate FILE.srt --target LANG --dry-run` shows the batches without calling Claude.
-With the default model (Haiku), a feature film takes 1-3 minutes and roughly US$0.03-0.10
-(nominal cost reported by `claude`; on a subscription the real limit is the rate limit).
-The tool spends the user's own Claude usage, so:
+`srt-translate FILE.srt --target LANG --dry-run` shows the batches (and the effective
+engine and languages) without calling the engine.
+With a small default model (e.g. Haiku), a feature film takes 1-3 minutes and roughly
+US$0.03-0.10 (nominal cost, when the engine reports it; on a subscription the real limit
+is the rate limit). Not every engine reports cost, and `--max-budget-usd` only works when
+it does. The tool spends the user's own quota, so:
 
 - one file: just run it;
 - several files (a season, a whole library): list the files, the source you picked for

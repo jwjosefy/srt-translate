@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 
 from . import srtio
+from .config import UI_LANGUAGES
+from .i18n import LocalizedParser, language_from_argv, set_language, t
 
 TIME_RE = re.compile(r"^\s*(\d+):(\d{1,2}):(\d{1,2})(?:[,.](\d{1,3}))?\s*$")
 MIN_ANCHORS = 10
@@ -110,20 +112,20 @@ def _output_for(path: Path, in_place: bool) -> Path:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="srt-translate resync", description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("input", type=Path, help=".srt a corrigir (de onde as âncoras são lidas)")
-    src = p.add_argument_group("fonte da correção (escolha uma)")
-    src.add_argument("--reference", type=Path, help=".srt já sincronizado com o vídeo (mesmo idioma)")
+    p = LocalizedParser(prog="srt-translate resync", description=t("help.resync.description"))
+    p.add_argument("input", type=Path, help=t("help.resync.input"))
+    src = p.add_argument_group(t("help.resync.source_group"))
+    src.add_argument("--reference", type=Path, help=t("help.resync.reference"))
     src.add_argument("--point", action="append", default=[], metavar="SRT=VIDEO",
-                     help="tempo no .srt = tempo no vídeo; repita para 2+ pontos")
-    src.add_argument("--offset", type=float, help="soma S segundos (depois do --fps)")
-    src.add_argument("--fps", metavar="DE:PARA", help="converte entre taxas de quadros, ex.: 23.976:25")
+                     help=t("help.resync.point"))
+    src.add_argument("--offset", type=float, help=t("help.resync.offset"))
+    src.add_argument("--fps", metavar="DE:PARA", help=t("help.resync.fps"))
     p.add_argument("--apply-to", type=Path, action="append", default=[], metavar="SRT",
-                   help="aplica a mesma correção a outro .srt com os mesmos tempos (ex.: a tradução)")
-    p.add_argument("-o", "--output", type=Path, help="saída do INPUT (default: <nome>.resync.srt)")
-    p.add_argument("--in-place", action="store_true", help="sobrescreve os arquivos (guarda <nome>.srt.bak)")
-    p.add_argument("--dry-run", action="store_true", help="só mostra a correção calculada")
+                   help=t("help.resync.apply_to"))
+    p.add_argument("-o", "--output", type=Path, help=t("help.resync.output"))
+    p.add_argument("--in-place", action="store_true", help=t("help.resync.in_place"))
+    p.add_argument("--dry-run", action="store_true", help=t("help.resync.dry_run"))
+    p.add_argument("--ui-language", choices=UI_LANGUAGES, help=t("help.ui_language"))
     return p
 
 
@@ -132,15 +134,18 @@ def _err(msg: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    set_language(language_from_argv(argv))
     args = build_parser().parse_args(argv)
+    set_language(args.ui_language)
     manual = args.offset is not None or args.fps
     sources = sum(bool(x) for x in (args.reference, args.point, manual))
     if sources != 1:
-        _err("erro: use exatamente uma fonte: --reference, --point ou --offset/--fps")
+        _err(t("resync.one_source"))
         return 2
     for path in [args.input, *args.apply_to, *([args.reference] if args.reference else [])]:
         if not path.is_file():
-            _err(f"erro: arquivo não encontrado: {path}")
+            _err(t("resync.file_missing", path=path))
             return 2
     try:
         target = srtio.read(args.input)
@@ -148,20 +153,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.reference:
             pairs = anchors(target, srtio.read(args.reference))
             if len(pairs) < MIN_ANCHORS:
-                _err(f"erro: só {len(pairs)} falas em comum com a referência (mínimo {MIN_ANCHORS}); "
-                     "ela é do mesmo idioma? use --point com tempos medidos no player")
+                _err(t("resync.too_few_anchors", n=len(pairs), min=MIN_ANCHORS))
                 return 1
             a, b, errors = robust_fit(pairs)
             median = errors[len(errors) // 2]
-            print(f"{len(errors)} âncoras de {len(pairs)}; erro mediano {median * 1000:.0f} ms, "
-                  f"máximo {errors[-1] * 1000:.0f} ms")
+            print(t("resync.anchors", errors=len(errors), pairs=len(pairs),
+                    median=median * 1000, maximum=errors[-1] * 1000))
             if median > WARN_MEDIAN_ERROR:
-                _err("aviso: a diferença não é linear (cortes ou cenas extras?); confira no player")
+                _err(t("resync.nonlinear_warning"))
         elif args.point:
             pts = []
             for item in args.point:
                 if "=" not in item:
-                    _err(f"erro: --point espera SRT=VIDEO, recebeu {item!r}")
+                    _err(t("resync.bad_point", item=item))
                     return 2
                 pts.append(tuple(parse_time(x.strip()) for x in item.split("=", 1)))
             a, b = fit(pts)
@@ -172,13 +176,13 @@ def main(argv: list[str] | None = None) -> int:
                 a = dst_fps / src_fps
             b = args.offset or 0.0
     except (srtio.SrtParseError, ValueError, argparse.ArgumentTypeError) as e:
-        _err(f"erro: {e}")
+        _err(t("resync.error", e=e))
         return 2
 
-    print(f"t' = {a:.6f} * t {'+' if b >= 0 else '-'} {abs(b):.3f} s")
+    print(t("resync.linear_map", a=a, sign="+" if b >= 0 else "-", b=abs(b)))
     first, last = cue_span(target.cues[0])[0], cue_span(target.cues[-1])[0]
-    print(f"  primeira fala: {format_time(first)} -> {format_time(a * first + b)}")
-    print(f"  última fala:   {format_time(last)} -> {format_time(a * last + b)}")
+    print(t("resync.first_line", before=format_time(first), after=format_time(a * first + b)))
+    print(t("resync.last_line", before=format_time(last), after=format_time(a * last + b)))
     if args.dry_run:
         return 0
 
@@ -186,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs += [(path, srt, _output_for(path, args.in_place)) for path, srt in others]
     for path, srt, out in jobs:
         if out.exists() and out != path and not args.in_place:
-            _err(f"erro: {out} já existe")
+            _err(t("resync.output_exists", path=out))
             return 2
     for path, srt, out in jobs:
         retime(srt, a, b)
@@ -195,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         tmp = out.with_name(out.name + ".tmp")
         tmp.write_bytes(srtio.dumps(srt))  # mesmo encoding, BOM e EOL do arquivo
         tmp.replace(out)
-        print(f"gravado: {out}")
+        print(t("resync.written", path=out))
     return 0
 
 

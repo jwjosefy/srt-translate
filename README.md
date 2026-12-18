@@ -1,11 +1,12 @@
 # srt-translate
 
-**English** · [Português (Brasil)](README.pt-BR.md)
+**English** · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · [简体中文](README.zh-CN.md)
 
-Translate any `.srt` into any language, using [Claude Code](https://claude.com/claude-code)
-in headless mode (`claude -p`) as the translation engine. Python does the orchestration:
-batching, parallel calls, validation, caching, and reassembly from the **original file**,
-so cue numbering and timestamps stay identical by construction.
+Translate any `.srt` into any language, using an agent harness as the translation
+engine: [Claude Code](https://claude.com/claude-code) (default), Codex, OpenCode, or any
+command (`--engine generic`). Python does the orchestration: batching, parallel calls,
+validation, caching, and reassembly from the **original file**, so cue numbering and
+timestamps stay identical by construction.
 
 - Keeps tags (`<i>`, `<font>`, `{\an8}`), `♪` and `>>`; validates every cue and resends only
   the ones that failed.
@@ -18,14 +19,19 @@ so cue numbering and timestamps stay identical by construction.
 
 Tested on Windows 11 with Python 3.12 on ~75k cues (17 movies and 2 complete series).
 
-> The CLI's messages and the `.report.txt` are currently in Portuguese.
+> The CLI's messages and the `.report.txt` follow `ui_language` (`en`, `pt-BR`, `es`,
+> `fr`, `de`, `hi`, `ar`, `zh-CN`; default `pt-BR`).
 
 ## Requirements
 
-- Python 3.10+
-- [Claude Code](https://claude.com/claude-code) installed and logged in (`claude` on PATH).
-  On Windows, use the native install (`claude.exe`); the npm `.cmd` shim is rejected because
-  it limits the command line to 8191 characters.
+- Python 3.11+
+- An agent harness installed and logged in: [Claude Code](https://claude.com/claude-code)
+  (`claude`, the default), [Codex](https://github.com/openai/codex) (`codex`),
+  [OpenCode](https://opencode.ai) (`opencode`), or any command via
+  `--engine generic --engine-cmd "..."`.
+  On Windows, prefer native installs when the prompt goes through argv (Claude): the npm
+  `.cmd` shim limits the command line to 8191 characters. Engines that read the prompt
+  from stdin (Codex, OpenCode, generic) accept the shim.
 - Optional: [FFmpeg](https://ffmpeg.org/) (`ffmpeg` and `ffprobe` on PATH) to extract
   embedded subtitles.
 
@@ -45,22 +51,46 @@ python -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"     # Windows: .\.venv\Scripts\python
 ```
 
-## Use it from Claude Code (plugin)
+## Setup and configuration
 
-This repository is also a Claude Code plugin. Its skill teaches the agent the whole workflow:
-finding the right source subtitle (next to the video, in `Subs/`, or embedded), estimating
-cost, building a glossary and context for series, checking the report, and fixing timing.
-On first use it asks which language you want to talk in and which language to translate
-into, and saves your answers to memory.
+Run the wizard once to choose the engine, model and languages:
+
+```bash
+srt-translate setup
+# non-interactive (agents, scripts):
+srt-translate setup --engine codex --model gpt-5.4 --target pt-BR --ui pt-BR --yes
+```
+
+Values are stored in a TOML file (`%APPDATA%\srt-translate\config.toml` on Windows,
+`~/.config/srt-translate/config.toml` elsewhere) and used on every run until overridden:
+
+```bash
+srt-translate config show --origins   # effective values and where each came from
+srt-translate config set target_language es
+srt-translate config get engine
+```
+
+Precedence: flag > env (`SRT_TRANSLATE_*`) > project `.srt-translate.toml` > user config >
+default. `--target`, `--engine`, `--model`, `--jobs`, `--ui-language`, `--glossary` and
+`--context` override for a single run; `--no-config` ignores both files.
+
+## Use it from an agent (skill/plugin)
+
+The skill teaches the agent the whole workflow: finding the right source subtitle (next
+to the video, in `Subs/`, or embedded), estimating cost, building a glossary and context
+for series, checking the report, and fixing timing. Language preferences are kept in
+`srt-translate`'s own config, so the same memory works across harnesses.
+
+Claude Code (plugin):
 
 ```
 /plugin install srt-translate --marketplace jwjosefy/srt-translate
 ```
 
-Then just ask, e.g. "subtitle the movie in D:\Movies\X in Spanish". The skill
-(`skills/srt-translate/SKILL.md`) follows the open Agent Skills format: for other harnesses
-that read `SKILL.md`, copy `skills/srt-translate` into their skills directory. The CLI must
-be installed (see above).
+Any harness that reads `AGENTS.md` (Codex, OpenCode, ...) picks up the repo's
+`AGENTS.md`; for others that read `SKILL.md`, copy `skills/srt-translate` into their
+skills directory. Then just ask, e.g. "subtitle the movie in D:\Movies\X in Spanish".
+The CLI must be installed (see above).
 
 ## Usage
 
@@ -72,8 +102,12 @@ srt-translate "MOVIE.en.srt" --target pt-BR
 Examples:
 
 ```bash
-# show the batches without calling claude
+# show the batches without calling the engine
 srt-translate MOVIE.srt --target es --dry-run
+
+# another engine for one run
+srt-translate MOVIE.srt --target pt-BR --engine codex
+srt-translate MOVIE.srt --target pt-BR --engine generic --engine-cmd "ollama run qwen3"
 
 # with context and glossary
 srt-translate MOVIE.srt --target pt-BR --context synopsis.md --glossary terms.tsv
@@ -86,18 +120,22 @@ Main options (`--help` lists all):
 
 | Option | Default | |
 |---|---|---|
-| `--target` | (required) | code (`pt-BR`, `es`, `ja`...) or a free-form language name |
+| `--target` | config | code (`pt-BR`, `es`, `ja`...) or a free-form language name |
 | `--source` | `en` | source language |
-| `--model` | `claude-haiku-5-5` | pinned ID, for reproducible results and cache |
-| `--jobs` | 3 | parallel calls; backs off automatically on rate limits |
+| `--engine` | config (`claude`) | `claude`, `codex`, `opencode`, `generic` |
+| `--engine-cmd` | engine name | executable or command (required for `generic`) |
+| `--model` | config or engine default | pinned ID, for reproducible results and cache |
+| `--jobs` | config or 3 | parallel calls; backs off automatically on rate limits |
 | `--batch-chars` / `--batch-max-cues` | 8000 / 150 | batch size |
 | `--context-cues` | 4 | neighboring cues sent as read-only context |
-| `--context FILE` | | synopsis, characters, tone |
-| `--glossary FILE.tsv` | | `source<TAB>target` (see `prompts/glossary.example.tsv`) |
-| `--max-budget-usd` | | nominal cost ceiling |
+| `--context FILE` | config | synopsis, characters, tone |
+| `--glossary FILE.tsv` | config | `source<TAB>target` (see `prompts/glossary.example.tsv`) |
+| `--max-budget-usd` | | nominal cost ceiling (only when the engine reports cost) |
 | `--strict` | | don't write the output if any cue failed |
 | `--max-cpl` / `--no-wrap` | 42 | longer lines are rebalanced into two (except `- A / - B` dialogue) |
 | `--no-out-bom` | | UTF-8 output without BOM (default is with BOM) |
+| `--ui-language` | config (`pt-BR`) | messages/report/help language: `en`, `pt-BR`, `es`, `fr`, `de`, `hi`, `ar`, `zh-CN` |
+| `--config` / `--no-config` | | use another config file / ignore config files |
 | `--no-cache` / `--clear-cache` / `--cache-dir` | | |
 
 Exit codes: `0` ok · `1` some cue kept the original text (see the report) ·
@@ -107,7 +145,9 @@ Exit codes: `0` ok · `1` some cue kept the original text (see the report) ·
 ### Cost and time
 
 With Haiku, a ~1,500-cue movie takes 1-3 minutes and costs ~US$0.03-0.10 (nominal cost
-reported by `claude`; on a subscription, the practical limit is the rate limit).
+reported by `claude`; on a subscription, the practical limit is the rate limit). Cost is
+only shown when the engine reports it: Claude does, Codex/OpenCode/generic currently do
+not, so `--max-budget-usd` is a no-op there (the tool warns).
 
 ## Embedded subtitles
 
@@ -183,10 +223,12 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
    raw lines. Serializing without changes reproduces the file byte for byte.
 2. **Batches** (`chunker`): cues without any letter (`♪ ♪`) pass through. The budget is
    measured on the **serialized** JSON size. Each batch carries neighboring cues as context.
-3. **Call** (`claude`): `claude -p --tools "" --safe-mode --no-session-persistence
-   --system-prompt <rules> --output-format json --json-schema <schema> <prompt>`.
-   The prompt goes through argv (30,000-char limit, checked beforehand; larger batches are
-   split). Runs in a temporary cwd and never uses `shell=True`.
+3. **Call** (`engines/`): each adapter invokes its harness headlessly. Claude:
+   `claude -p --tools "" --safe-mode --no-session-persistence --system-prompt <rules>
+   --output-format json --json-schema <schema> <prompt>` (prompt via argv, 30,000-char
+   limit checked beforehand; larger batches are split). Codex (`codex exec`), OpenCode
+   (`opencode run`) and generic commands get the prompt via stdin and may use the
+   harness's own schema support. Runs in a temporary cwd and never uses `shell=True`.
 4. **Per-cue validation** (`verify`): each translation must keep `{\an8}`, `♪`, `>>` and
    balanced HTML tags. Only missing or invalid cues are resent. If a response comes back
    identical to the original (wrong language), it is resent once. Groups that don't
@@ -206,22 +248,25 @@ target language).
 ## Layout
 
 ```
-srt_translate/      the package (cli, srtio, chunker, prompt, claude, cache, pipeline, verify,
-                    layout, extract, resync)
+srt_translate/      the package (cli, config, setup_cmd, config_cmd, srtio, chunker, prompt,
+                    cache, pipeline, verify, layout, extract, resync)
+  engines/            engine adapters (claude, codex, opencode, generic) + shared contract
   prompts/system.txt  translator rules (part of the cache key)
-skills/             Claude Code skill (srt-translate/SKILL.md)
-.claude-plugin/     plugin and marketplace manifests
+  i18n.py             UI messages (en, pt-BR, es, fr, de, hi, ar, zh-CN)
+skills/             portable Agent Skill (srt-translate/SKILL.md)
+.claude-plugin/     Claude Code plugin and marketplace manifests
+AGENTS.md           instructions for Codex/OpenCode/other AGENTS.md harnesses
 scripts/            extract_srt.py (shortcut for `srt-translate extract`)
 prompts/            glossary.example.tsv
-tests/              offline tests (tests/fake_claude.py stands in for claude)
+tests/              offline tests (fake_claude.py / fake_generic.py stand in for engines)
 docs/               design plan and decision log, in Portuguese (PLAN.v2.md, section 14)
 ```
 
 ## Tests
 
 ```bash
-python -m pytest            # offline, uses tests/fake_claude.py
-python -m pytest -m live    # one real call to claude
+python -m pytest            # offline, uses fake_claude.py / fake_generic.py
+python -m pytest -m live    # one real call to the configured engine
 ```
 
 `SRT_REAL_FILE=path.srt` enables the round-trip test on a real file.

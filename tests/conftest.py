@@ -12,9 +12,33 @@ FIXTURES = TESTS / "fixtures"
 FAKE_CLAUDE = TESTS / "fake_claude.py"
 
 
+@pytest.fixture(autouse=True)
+def _reset_language():
+    """ui_language é estado global no processo: cada teste começa no default."""
+    from srt_translate.i18n import DEFAULT, set_language
+    set_language(DEFAULT)
+    yield
+    set_language(DEFAULT)
+
+
 @pytest.fixture
 def fixtures() -> Path:
     return FIXTURES
+
+
+@pytest.fixture
+def isolated_config(tmp_path, monkeypatch):
+    """Isola a config do usuário e o cwd (env SRT_TRANSLATE_* limpas)."""
+    from srt_translate.config import env_name
+    home = tmp_path / "config-home"
+    monkeypatch.setenv("APPDATA", str(home))
+    monkeypatch.setenv("LOCALAPPDATA", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
+    for key in ("engine", "model", "target_language", "ui_language", "engine_cmd", "jobs",
+                "cache_dir", "glossary", "context"):
+        monkeypatch.delenv(env_name(key), raising=False)
+    monkeypatch.chdir(tmp_path)
+    return home
 
 
 @pytest.fixture
