@@ -11,6 +11,8 @@ from srt_translate.cli import default_output, load_glossary, main
     ("FILME.srt", "pt-BR", "FILME.pt-BR.srt"),
     ("FILME.en.srt", "pt-BR", "FILME.pt-BR.srt"),
     ("FILME.eng.srt", "es", "FILME.es.srt"),
+    ("FILME.en.ass", "pt-BR", "FILME.pt-BR.srt"),
+    ("FILME.en.vtt", "pt-BR", "FILME.pt-BR.srt"),
     ("Movie.2023.1080p.srt", "pt-BR", "Movie.2023.1080p.pt-BR.srt"),
     ("Batman.and.the.srt", "pt-BR", "Batman.and.the.pt-BR.srt"),  # "the" não é idioma
 ])

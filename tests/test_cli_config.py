@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from srt_translate import srtio
 from srt_translate.cli import main
 from srt_translate.config import user_config_path
 
@@ -105,3 +106,66 @@ def test_ui_language_from_config(isolated_config, movie, tmp_path):
                      "--engine-cmd", str(FAKE)) == 0
     report = (tmp_path / "FILME.pt-BR.srt.report.txt").read_text(encoding="utf-8-sig")
     assert "Informe de srt-translate" in report and "Traducidas:" in report
+
+
+def test_split_long_end_to_end(isolated_config, movie, tmp_path):
+    assert translate(movie, tmp_path, "--target", "pt-BR", "--engine", "generic",
+                     "--engine-cmd", str(FAKE), "--split-long", "--max-cps", "5") == 0
+    out = srtio.read(tmp_path / "FILME.pt-BR.srt")
+    orig = srtio.read(movie)
+    assert len(out.cues) > len(orig.cues)
+    assert [c.srt_index for c in out.cues] == [str(i + 1) for i in range(len(out.cues))]
+    report = (tmp_path / "FILME.pt-BR.srt.report.txt").read_text(encoding="utf-8-sig")
+    assert "CUES DIVIDIDAS" in report
+
+
+def _run_calls(log):
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+
+def test_auto_glossary_end_to_end(isolated_config, movie, tmp_path, monkeypatch):
+    log = tmp_path / "calls.jsonl"
+    monkeypatch.setenv("FAKE_GENERIC_LOG", str(log))
+    cmd = ("--target", "pt-BR", "--engine", "generic", "--engine-cmd", str(FAKE),
+           "--auto-glossary")
+    assert translate(movie, tmp_path, *cmd) == 0
+
+    sidecar = tmp_path / "FILME.pt-BR.glossary.tsv"
+    terms = dict(line.split("\t") for line in sidecar.read_text(encoding="utf-8").splitlines())
+    assert terms == {"WARDEX": "WARDEX", "Jane": "Jane"}
+
+    calls = _run_calls(log)
+    assert calls[0]["payload"]["task"] == "glossary"
+    translation = next(c for c in calls if c["payload"].get("task") != "glossary")
+    assert translation["payload"]["glossary"]["WARDEX"] == "WARDEX"
+
+    # 2ª rodada: glossário e tradução vêm do cache, sem chamadas novas
+    assert translate(movie, tmp_path, *cmd, "--overwrite") == 0
+    assert len(_run_calls(log)) == len(calls)
+
+
+def test_auto_glossary_manual_wins(isolated_config, movie, tmp_path, monkeypatch):
+    log = tmp_path / "calls.jsonl"
+    monkeypatch.setenv("FAKE_GENERIC_LOG", str(log))
+    manual = tmp_path / "manual.tsv"
+    manual.write_text("Jane\tJoana\n", encoding="utf-8")
+    assert translate(movie, tmp_path, "--target", "pt-BR", "--engine", "generic",
+                     "--engine-cmd", str(FAKE), "--auto-glossary",
+                     "--glossary", str(manual)) == 0
+    translation = next(c for c in _run_calls(log) if c["payload"].get("task") != "glossary")
+    assert translation["payload"]["glossary"]["Jane"] == "Joana"
+
+
+def test_ass_input_end_to_end(isolated_config, tmp_path):
+    src = tmp_path / "FILME.en.ass"
+    src.write_text(
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello there\n"
+        "Dialogue: 0,0:00:04.00,0:00:06.00,Default,,0,0,0,,{\\an8}SIGN\n",
+        encoding="utf-8")
+    assert translate(src, tmp_path, "--target", "pt-BR", "--engine", "generic",
+                     "--engine-cmd", str(FAKE)) == 0
+    out = tmp_path / "FILME.pt-BR.srt"
+    text = out.read_text(encoding="utf-8-sig")
+    assert "GEN Hello there" in text and "GEN SIGN" in text

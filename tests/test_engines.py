@@ -159,6 +159,7 @@ def test_codex_build_args():
         args = engine.build_args()
         assert args[1:3] == ["exec", "--skip-git-repo-check"]
         assert args[args.index("--sandbox") + 1] == "read-only"
+        assert "--ephemeral" in args
         assert args[args.index("--model") + 1] == "gpt-5.4"
         assert args[-1] == "-"
         assert engine.fits("x" * 100_000) is True
@@ -217,6 +218,7 @@ def test_opencode_run(monkeypatch):
         engine.cleanup()
     assert result.translations == [{"id": 2, "text": "Aí"}]
     assert captured["args"][1:4] == ["run", "--format", "json"]
+    assert "--archived" in captured["args"]
     assert captured["args"][captured["args"].index("--model") + 1] == "subq/savant"
 
 
@@ -224,3 +226,24 @@ def test_claude_engine_shim_keeps_old_names():
     from srt_translate import claude as old
     assert old.ClaudeRunner is not None and old.ClaudeError is EngineError
     assert old.ARGV_LIMIT == ARGV_LIMIT
+
+
+def test_claude_custom_schema():
+    from srt_translate.engines.claude import ClaudeEngine
+    engine = ClaudeEngine(["claude.exe"], "m", "SYS")
+    try:
+        args = engine.build_args("P", '{"type": "object"}')
+        assert json.loads(args[args.index("--json-schema") + 1]) == {"type": "object"}
+    finally:
+        engine.cleanup()
+
+
+def test_parse_envelope_custom_schema():
+    from srt_translate.engines.claude import parse_envelope
+    env = {"is_error": False, "subtype": "success",
+           "structured_output": {"terms": [{"source": "A", "target": "B"}]}}
+    result = parse_envelope(json.dumps(env), require_translations=False)
+    assert result.data == {"terms": [{"source": "A", "target": "B"}]}
+    assert result.translations == []
+    with pytest.raises(EngineError):
+        parse_envelope(json.dumps(env))

@@ -2,7 +2,7 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **हिन्दी** · [العربية](README.ar.md) · [简体中文](README.zh-CN.md)
 
-किसी भी `.srt` का किसी भी भाषा में अनुवाद करें, अनुवाद इंजन के रूप में एजेंट हार्नेस इस्तेमाल
+किसी भी `.srt`, `.ass`/`.ssa` या `.vtt` का किसी भी भाषा में अनुवाद करें, अनुवाद इंजन के रूप में एजेंट हार्नेस इस्तेमाल
 करते हुए: [Claude Code](https://claude.com/claude-code) (डिफ़ॉल्ट), Codex, OpenCode या कोई भी
 कमांड (`--engine generic`)। Python पूरा ऑर्केस्ट्रेशन करता है: बैच, समांतर कॉल, वैलिडेशन,
 cache और **मूल फ़ाइल** से फिर से जोड़ना, इसलिए cue नंबरिंग और टाइमस्टैम्प बनावट से ही
@@ -132,9 +132,11 @@ srt-translate EP01.srt --source pt-BR --target en -o EP01.en.srt
 | `--context-cues` | 4 | संदर्भ के रूप में भेजी गई पड़ोसी cues (सिर्फ़ पढ़ने) |
 | `--context FILE` | config | सारांश, पात्र, लहजा |
 | `--glossary FILE.tsv` | config | `स्रोत<TAB>लक्ष्य` (`prompts/glossary.example.tsv` देखें) |
+| `--auto-glossary` | | एक अतिरिक्त इंजन कॉल से सबटाइटल से शब्दावली निकालता है |
 | `--max-budget-usd` | | नाममात्र लागत सीमा (सिर्फ़ जब इंजन लागत बताए) |
 | `--strict` | | कोई cue विफल हो तो आउटपुट न लिखें |
 | `--max-cpl` / `--no-wrap` | 42 | लंबी पंक्तियाँ दो में बँटती हैं (`- A / - B` संवाद छोड़कर) |
+| `--split-long` / `--split-min-duration` | बंद / 0.7 | लंबी cues (CPS/CPL) बाँटता है और समय बाँटता है (opt-in) |
 | `--no-out-bom` | | UTF-8 आउटपुट बिना BOM (डिफ़ॉल्ट BOM के साथ) |
 | `--ui-language` | config (`pt-BR`) | संदेश/रिपोर्ट/help की भाषा: `en`, `pt-BR`, `es`, `fr`, `de`, `hi`, `ar`, `zh-CN` |
 | `--config` / `--no-config` | | दूसरी config फ़ाइल / config फ़ाइलें अनदेखा |
@@ -212,9 +214,6 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
 
 - आउटपुट का नाम `<वीडियो नाम>.<lang>.srt` रखें, जैसे `.pt-BR.srt` (जब इनपुट वीडियो के पास
   हो तो यही डिफ़ॉल्ट)।
-- Jellyfin `pt-br` और `por` को अलग भाषाएँ मानता है। अगर लाइब्रेरी अपने आप `por` सबटाइटल
-  डाउनलोड करती है (Open Subtitles plugin), तो आपकी `.pt-BR.srt` के साथ-साथ `.por.srt`
-  (अक्सर यूरोपीय पुर्तगाली) आती रहेगी। लाइब्रेरी की डाउनलोड भाषाओं से `Portuguese` हटाएँ।
 
 ## यह कैसे काम करता है
 
@@ -256,7 +255,7 @@ AGENTS.md           Codex/OpenCode/दूसरे AGENTS.md हार्ने�
 scripts/            extract_srt.py (`srt-translate extract` का शॉर्टकट)
 prompts/            glossary.example.tsv
 tests/              ऑफ़लाइन टेस्ट (fake_claude.py / fake_generic.py इंजन की जगह)
-docs/               डिज़ाइन योजना और निर्णय लॉग, पुर्तगाली में (PLAN.v2.md, भाग 14)
+docs/               डिज़ाइन योजना और निर्णय लॉग, पुर्तगाली में (PLAN.md, भाग 14)
 ```
 
 ## टेस्ट

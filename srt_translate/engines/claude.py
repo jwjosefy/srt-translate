@@ -34,16 +34,16 @@ class ClaudeEngine:
         # cwd neutro: nada de CLAUDE.md do projeto, nada gravado na pasta do usuário.
         self.cwd = tempfile.mkdtemp(prefix="srt-translate-")
 
-    def build_args(self, prompt: str) -> list[str]:
+    def build_args(self, prompt: str, schema: str | None = None) -> list[str]:
         return [*self.command, "-p", "--tools", "", "--safe-mode", "--no-session-persistence",
                 "--model", self.model, "--system-prompt", self.system_prompt,
-                "--output-format", "json", "--json-schema", SCHEMA_JSON, prompt]
+                "--output-format", "json", "--json-schema", schema or SCHEMA_JSON, prompt]
 
     def fits(self, prompt: str) -> bool:
         return argv_size(self.build_args(prompt)) <= self.argv_limit
 
-    def run(self, prompt: str) -> EngineResult:
-        args = self.build_args(prompt)
+    def run(self, prompt: str, schema: str | None = None) -> EngineResult:
+        args = self.build_args(prompt, schema)
         size = argv_size(args)
         if size > self.argv_limit:
             raise EngineError(ARGV_TOO_LONG, f"linha de comando com {size} chars (> {self.argv_limit})")
@@ -57,13 +57,15 @@ class ClaudeEngine:
             raise EngineError(TRANSIENT, f"saída não é UTF-8 válido: {e}") from None
         except OSError as e:
             raise EngineError(FATAL, f"falha ao executar {args[0]}: {e}") from None
-        return parse_envelope(proc.stdout, proc.stderr, proc.returncode)
+        return parse_envelope(proc.stdout, proc.stderr, proc.returncode,
+                              require_translations=schema is None)
 
     def cleanup(self) -> None:
         shutil.rmtree(self.cwd, ignore_errors=True)
 
 
-def parse_envelope(stdout: str, stderr: str = "", returncode: int = 0) -> EngineResult:
+def parse_envelope(stdout: str, stderr: str = "", returncode: int = 0,
+                   require_translations: bool = True) -> EngineResult:
     try:
         env = json.loads(stdout)
     except ValueError:
@@ -85,11 +87,18 @@ def parse_envelope(stdout: str, stderr: str = "", returncode: int = 0) -> Engine
             out = json.loads(env["result"])
         except ValueError:
             out = None
-    if not isinstance(out, dict) or not isinstance(out.get("translations"), list):
-        raise EngineError(INVALID_OUTPUT, "structured_output ausente ou fora do schema")
-    items = [t for t in out["translations"]
-             if isinstance(t, dict) and isinstance(t.get("id"), int) and isinstance(t.get("text"), str)]
-    return EngineResult(items, cost, env)
+    if out is not None and not isinstance(out, (dict, list)):
+        out = None
+    if require_translations:
+        if not isinstance(out, dict) or not isinstance(out.get("translations"), list):
+            raise EngineError(INVALID_OUTPUT, "structured_output ausente ou fora do schema")
+        items = [t for t in out["translations"]
+                 if isinstance(t, dict) and isinstance(t.get("id"), int) and isinstance(t.get("text"), str)]
+    else:
+        if out is None:
+            raise EngineError(INVALID_OUTPUT, "structured_output ausente")
+        items = []
+    return EngineResult(items, cost, env, out)
 
 
 # Compatibilidade com o nome antigo.

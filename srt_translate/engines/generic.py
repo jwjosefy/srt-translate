@@ -18,8 +18,8 @@ import tempfile
 import shutil
 
 from .base import (ARGV_LIMIT, ARGV_TOO_LONG, FATAL, INVALID_OUTPUT, TRANSIENT,
-                   EngineError, EngineResult, argv_size, classify_error, extract_translations,
-                   resolve_command, split_command)
+                   EngineError, EngineResult, argv_size, classify_error, extract_json,
+                   extract_translations, resolve_command, split_command)
 
 
 class GenericEngine:
@@ -54,7 +54,7 @@ class GenericEngine:
         args, stdin_text = self._prepare(prompt)
         return stdin_text is not None or argv_size(args) <= self.argv_limit
 
-    def run(self, prompt: str) -> EngineResult:
+    def run(self, prompt: str, schema: str | None = None) -> EngineResult:
         args, stdin_text = self._prepare(prompt)
         if stdin_text is None and argv_size(args) > self.argv_limit:
             raise EngineError(ARGV_TOO_LONG, f"linha de comando com {argv_size(args)} chars "
@@ -69,11 +69,13 @@ class GenericEngine:
             raise EngineError(FATAL, f"falha ao executar {args[0]}: {e}") from None
 
         items = extract_translations(proc.stdout or "")
-        if items is None:
+        data = extract_json(proc.stdout or "")
+        missing = items is None if schema is None else data is None
+        if missing:
             detail = (proc.stderr or proc.stdout or "").strip()[:500]
             kind = classify_error(None, detail) if proc.returncode else INVALID_OUTPUT
             raise EngineError(kind, f"saída sem traduções (rc={proc.returncode}): {detail}")
-        return EngineResult(items, None, {})
+        return EngineResult(items or [], None, {}, data)
 
     def cleanup(self) -> None:
         shutil.rmtree(self.cwd, ignore_errors=True)

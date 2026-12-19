@@ -18,11 +18,12 @@ def main() -> int:
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
     prompt = args[-1] if args else sys.stdin.read()
+    payload = json.loads(prompt.split("INPUT:\n", 1)[1])
 
     log = os.environ.get("FAKE_GENERIC_LOG")
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"prompt": prompt}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"prompt": prompt, "payload": payload}, ensure_ascii=False) + "\n")
 
     mode = os.environ.get("FAKE_GENERIC_MODE", "ok")
     if mode == "error":
@@ -34,7 +35,10 @@ def main() -> int:
     if mode == "sleep":
         time.sleep(30)
 
-    payload = json.loads(prompt.split("INPUT:\n", 1)[1])
+    if payload.get("task") == "glossary":
+        terms = [{"source": "WARDEX", "target": "WARDEX"}, {"source": "Jane", "target": "Jane"}]
+        print(json.dumps({"terms": terms}, ensure_ascii=False))
+        return 0
     out = {"translations": [{"id": c["id"], "text": "GEN " + c["text"]} for c in payload["cues"]]}
     blob = json.dumps(out, ensure_ascii=False)
     if mode == "fenced":

@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português (Brasil)** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · [简体中文](README.zh-CN.md)
 
-Traduz qualquer `.srt` para qualquer idioma usando um harness de agente como motor de
+Traduz qualquer `.srt`, `.ass`/`.ssa` ou `.vtt` para qualquer idioma usando um harness de agente como motor de
 tradução: [Claude Code](https://claude.com/claude-code) (padrão), Codex, OpenCode, ou
 qualquer comando (`--engine generic`). O Python orquestra tudo: divide em lotes,
 paraleliza, valida, faz cache e remonta a partir do **arquivo original**. Numeração e
@@ -128,9 +128,11 @@ Principais opções (`--help` mostra todas):
 | `--context-cues` | 4 | falas vizinhas enviadas como contexto (só leitura) |
 | `--context ARQ` | config | sinopse, personagens, tom |
 | `--glossary ARQ.tsv` | config | `origem<TAB>destino` (ver `prompts/glossary.example.tsv`) |
+| `--auto-glossary` | | extrai um glossário da legenda com +1 chamada ao motor |
 | `--max-budget-usd` | | teto de custo nominal (só quando o motor informa custo) |
 | `--strict` | | não grava a saída se alguma cue falhar |
 | `--max-cpl` / `--no-wrap` | 42 | linhas acima disso são rebalanceadas em 2 (exceto diálogos `- A / - B`) |
+| `--split-long` / `--split-min-duration` | desligado / 0.7 | divide cues longas (CPS/CPL) e redistribui o tempo (opt-in) |
 | `--no-out-bom` | | saída UTF-8 sem BOM (o default é com BOM) |
 | `--ui-language` | config (`pt-BR`) | idioma das mensagens/relatório/help: `en`, `pt-BR`, `es`, `fr`, `de`, `hi`, `ar`, `zh-CN` |
 | `--config` / `--no-config` | | usa outro arquivo / ignora os arquivos de config |
@@ -206,11 +208,8 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
 
 ### Jellyfin / Plex
 
-- Nomeie a saída como `<nome do vídeo>.pt-BR.srt` (é o default quando a entrada está ao lado do
-  vídeo); o Jellyfin reconhece como Portuguese (Brazil).
-- O Jellyfin trata `pt-br` e `por` como idiomas diferentes. Se a biblioteca baixa legendas
-  automaticamente em `por` (plugin Open Subtitles), ela vai baixar uma `.por.srt` (geralmente de
-  Portugal) mesmo com a sua `.pt-BR.srt` lá. Tire `Portuguese` dos idiomas de download da biblioteca.
+- Nomeie a saída como `<nome do vídeo>.<lang>.srt`, p. ex. `.pt-BR.srt` (é o default quando a
+  entrada está ao lado do vídeo).
 
 ## Como funciona
 
@@ -255,7 +254,7 @@ AGENTS.md           instruções para Codex/OpenCode/outros harnesses que leem A
 scripts/            extract_srt.py (atalho para `srt-translate extract`)
 prompts/            glossary.example.tsv
 tests/              testes offline (fake_claude.py / fake_generic.py no lugar dos motores)
-docs/               plano e histórico de decisões (PLAN.v2.md, seção 14: desvios e resultados)
+docs/               plano e histórico de decisões (PLAN.md, seção 14: desvios e resultados)
 ```
 
 ## Testes

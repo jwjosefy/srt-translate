@@ -2,7 +2,7 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · **简体中文**
 
-把任意 `.srt` 翻译成任意语言，用代理 harness 作为翻译引擎：
+把任意 `.srt`、`.ass`/`.ssa` 或 `.vtt` 翻译成任意语言，用代理 harness 作为翻译引擎：
 [Claude Code](https://claude.com/claude-code)（默认）、Codex、OpenCode，或任意命令
 （`--engine generic`）。Python 负责编排：分批、并行调用、校验、缓存，并从**原始文件**
 重新组装，因此 cue 编号和时间戳天然保持不变。
@@ -124,9 +124,11 @@ srt-translate EP01.srt --source pt-BR --target en -o EP01.en.srt
 | `--context-cues` | 4 | 作为只读上下文发送的相邻 cues |
 | `--context FILE` | 配置 | 梗概、人物、语气 |
 | `--glossary FILE.tsv` | 配置 | `源<TAB>目标`（见 `prompts/glossary.example.tsv`） |
+| `--auto-glossary` | | 用一次额外的引擎调用从字幕中提取术语表 |
 | `--max-budget-usd` | | 名义费用上限（仅当引擎报告费用时） |
 | `--strict` | | 有 cue 失败时不写出文件 |
 | `--max-cpl` / `--no-wrap` | 42 | 过长的行重排为两行（`- A / - B` 对话除外） |
+| `--split-long` / `--split-min-duration` | 关闭 / 0.7 | 拆分过长的 cue（CPS/CPL）并重新分配时间（opt-in） |
 | `--no-out-bom` | | UTF-8 输出不带 BOM（默认带 BOM） |
 | `--ui-language` | 配置（`pt-BR`） | 消息/报告/help 语言：`en`、`pt-BR`、`es`、`fr`、`de`、`hi`、`ar`、`zh-CN` |
 | `--config` / `--no-config` | | 使用另一个配置文件 / 忽略配置文件 |
@@ -203,9 +205,6 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
 ### Jellyfin / Plex
 
 - 输出命名为 `<视频名>.<lang>.srt`，例如 `.pt-BR.srt`（输入在视频旁边时这是默认值）。
-- Jellyfin 把 `pt-br` 和 `por` 当成不同语言。如果媒体库自动下载 `por` 字幕
-  （Open Subtitles 插件），它会在你的 `.pt-BR.srt` 旁边不断下载 `.por.srt`
-  （通常是欧洲葡萄牙语）。请从媒体库的下载语言中移除 `Portuguese`。
 
 ## 工作原理
 
@@ -244,7 +243,7 @@ AGENTS.md           给 Codex/OpenCode/其他读取 AGENTS.md 的 harness 的说
 scripts/            extract_srt.py（`srt-translate extract` 的快捷方式）
 prompts/            glossary.example.tsv
 tests/              离线测试（fake_claude.py / fake_generic.py 代替引擎）
-docs/               设计计划和决策记录，葡萄牙语（PLAN.v2.md，第 14 节）
+docs/               设计计划和决策记录，葡萄牙语（PLAN.md，第 14 节）
 ```
 
 ## 测试

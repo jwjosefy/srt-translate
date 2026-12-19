@@ -513,7 +513,7 @@ _HELP_PT_BR = {
                         "'srt-translate resync SRT' (corrige tempos), 'srt-translate setup' "
                         "(configura motor/idiomas padrão) e 'srt-translate config' "
                         "(lê/altera a configuração).",
-    "help.input": "arquivo .srt de entrada",
+    "help.input": "arquivo de entrada (.srt, .ass/.ssa ou .vtt)",
     "help.target": "idioma de destino: código (pt-BR, es, ja) ou nome livre "
                    "(default: configurado no setup)",
     "help.source": "idioma de origem (default: en)",
@@ -607,7 +607,7 @@ _HELP_EN = {
                         "'srt-translate resync SRT' (fix timing), 'srt-translate setup' "
                         "(set engine/languages) and 'srt-translate config' "
                         "(read/change configuration).",
-    "help.input": "input .srt file",
+    "help.input": "input file (.srt, .ass/.ssa or .vtt)",
     "help.target": "target language: code (pt-BR, es, ja) or free-form name "
                    "(default: from setup)",
     "help.source": "source language (default: en)",
@@ -696,7 +696,7 @@ _HELP_ES = {
                         "'srt-translate resync SRT' (corrige tiempos), 'srt-translate setup' "
                         "(configura motor/idiomas) y 'srt-translate config' "
                         "(lee/cambia la configuración).",
-    "help.input": "archivo .srt de entrada",
+    "help.input": "archivo de entrada (.srt, .ass/.ssa o .vtt)",
     "help.target": "idioma de destino: código (pt-BR, es, ja) o nombre libre "
                    "(predeterminado: configurado en setup)",
     "help.source": "idioma de origen (predeterminado: en)",
@@ -912,7 +912,7 @@ _FR = {
                         "dans mkv/mp4), 'srt-translate resync SRT' (corrige les temps), "
                         "'srt-translate setup' (configure moteur/langues) et "
                         "'srt-translate config' (lit/modifie la configuration).",
-    "help.input": "fichier .srt d'entrée",
+    "help.input": "fichier d'entrée (.srt, .ass/.ssa ou .vtt)",
     "help.target": "langue cible : code (pt-BR, es, ja) ou nom libre "
                    "(par défaut : configuré dans setup)",
     "help.source": "langue source (par défaut : en)",
@@ -1130,7 +1130,7 @@ _DE = {
                         "Untertitel in mkv/mp4), 'srt-translate resync SRT' (Timing "
                         "korrigieren), 'srt-translate setup' (Motor/Sprachen einstellen) und "
                         "'srt-translate config' (Konfiguration lesen/ändern).",
-    "help.input": ".srt-Eingabedatei",
+    "help.input": "Eingabedatei (.srt, .ass/.ssa oder .vtt)",
     "help.target": "Zielsprache: Code (pt-BR, es, ja) oder freier Name (Standard: aus setup)",
     "help.source": "Ausgangssprache (Standard: en)",
     "help.output": "Ausgabedatei (Standard: FILM.<target>.srt daneben)",
@@ -1343,7 +1343,7 @@ _HI = {
                         "सबटाइटल), 'srt-translate resync SRT' (टाइमिंग ठीक करें), "
                         "'srt-translate setup' (इंजन/भाषाएँ सेट करें) और "
                         "'srt-translate config' (कॉन्फ़िगरेशन पढ़ें/बदलें)।",
-    "help.input": "इनपुट .srt फ़ाइल",
+    "help.input": "इनपुट फ़ाइल (.srt, .ass/.ssa या .vtt)",
     "help.target": "लक्ष्य भाषा: कोड (pt-BR, es, ja) या मुक्त नाम (डिफ़ॉल्ट: setup से)",
     "help.source": "स्रोत भाषा (डिफ़ॉल्ट: en)",
     "help.output": "आउटपुट फ़ाइल (डिफ़ॉल्ट: साथ में FILME.<target>.srt)",
@@ -1547,7 +1547,7 @@ _AR = {
     "help.main.epilog": "أوامر أخرى: 'srt-translate extract VIDEO' (ترجمة مدمجة في mkv/mp4)، "
                         "'srt-translate resync SRT' (تصحيح التوقيت)، 'srt-translate setup' "
                         "(ضبط المحرك/اللغات) و'srt-translate config' (قراءة/تغيير الإعدادات).",
-    "help.input": "ملف .srt للإدخال",
+    "help.input": "ملف الإدخال (.srt أو .ass/.ssa أو .vtt)",
     "help.target": "لغة الهدف: رمز (pt-BR, es, ja) أو اسم حر (الافتراضي: من setup)",
     "help.source": "لغة المصدر (الافتراضي: en)",
     "help.output": "ملف المخرجات (الافتراضي: FILME.<target>.srt بجانبه)",
@@ -1752,7 +1752,7 @@ _ZH_CN = {
     "help.main.epilog": "其他命令：'srt-translate extract VIDEO'（提取 mkv/mp4 内嵌字幕）、"
                         "'srt-translate resync SRT'（校正时间轴）、'srt-translate setup'"
                         "（设置引擎/语言）和 'srt-translate config'（读取/修改配置）。",
-    "help.input": "输入的 .srt 文件",
+    "help.input": "输入文件（.srt、.ass/.ssa 或 .vtt）",
     "help.target": "目标语言：代码（pt-BR、es、ja）或自由名称（默认：setup 中配置）",
     "help.source": "源语言（默认：en）",
     "help.output": "输出文件（默认：同目录 FILME.<target>.srt）",
@@ -1825,6 +1825,147 @@ _ZH_CN = {
     "help.setup.yes": "不询问（用参数 + 当前值）",
 }
 
+_RETIME = {
+    "pt-BR": {
+        "report.splits_section": "CUES DIVIDIDAS",
+        "report.split_line": "cue #{n}: {parts} parte(s), fim {extra}s",
+        "help.split_long": "divide cues longas (CPS/CPL) e redistribui o tempo dentro do vão até a próxima",
+        "help.split_min_duration": "duração mínima de cada parte, em s (default: 0.7)",
+    },
+    "en": {
+        "report.splits_section": "SPLIT CUES",
+        "report.split_line": "cue #{n}: {parts} part(s), end {extra}s",
+        "help.split_long": "split long cues (CPS/CPL) and redistribute time within the gap to the next one",
+        "help.split_min_duration": "minimum duration of each part, in s (default: 0.7)",
+    },
+    "es": {
+        "report.splits_section": "CUES DIVIDIDAS",
+        "report.split_line": "cue #{n}: {parts} parte(s), fin {extra}s",
+        "help.split_long": "divide cues largas (CPS/CPL) y redistribuye el tiempo dentro del hueco hasta la siguiente",
+        "help.split_min_duration": "duración mínima de cada parte, en s (predeterminado: 0.7)",
+    },
+    "fr": {
+        "report.splits_section": "CUES DIVISÉES",
+        "report.split_line": "cue #{n} : {parts} partie(s), fin {extra}s",
+        "help.split_long": "divise les cues longues (CPS/CPL) et redistribue le temps dans l'espace jusqu'à la suivante",
+        "help.split_min_duration": "durée minimale de chaque partie, en s (par défaut : 0.7)",
+    },
+    "de": {
+        "report.splits_section": "GETEILTE CUES",
+        "report.split_line": "Cue #{n}: {parts} Teil(e), Ende {extra}s",
+        "help.split_long": "teilt lange Cues (CPS/CPL) und verteilt die Zeit im Abstand bis zur nächsten neu",
+        "help.split_min_duration": "Mindestdauer jedes Teils, in s (Standard: 0.7)",
+    },
+    "hi": {
+        "report.splits_section": "बाँटी गई CUES",
+        "report.split_line": "cue #{n}: {parts} भाग, अंत {extra}s",
+        "help.split_long": "लंबी cues (CPS/CPL) बाँटें और अगली तक के अंतराल में समय बाँटें",
+        "help.split_min_duration": "हर भाग की न्यूनतम अवधि, सेकंड में (डिफ़ॉल्ट: 0.7)",
+    },
+    "ar": {
+        "report.splits_section": "CUES المقسمة",
+        "report.split_line": "cue #{n}: {parts} جزء، النهاية {extra}s",
+        "help.split_long": "قسّم الـ cues الطويلة (CPS/CPL) وأعد توزيع الوقت ضمن الفراغ حتى التالية",
+        "help.split_min_duration": "أدنى مدة لكل جزء، بالثواني (الافتراضي: 0.7)",
+    },
+    "zh-CN": {
+        "report.splits_section": "已拆分 CUES",
+        "report.split_line": "cue #{n}：{parts} 段，结束 {extra}s",
+        "help.split_long": "拆分过长的 cue（CPS/CPL），在下一条之前的空隙内重新分配时间",
+        "help.split_min_duration": "每段最短时长（秒，默认：0.7）",
+    },
+}
+
+_GLOSSARY_I18N = {
+    "pt-BR": {
+        "help.auto_glossary": "extrai um glossário da legenda com +1 chamada ao motor "
+                              "(nomes e termos recorrentes)",
+        "cli.auto_glossary": "glossário automático: {n} termo(s)",
+        "cli.auto_glossary_cached": "glossário automático: {n} termo(s) (cache)",
+        "cli.auto_glossary_failed": "aviso: glossário automático falhou ({e}); seguindo sem ele",
+    },
+    "en": {
+        "help.auto_glossary": "extract a glossary from the subtitle with one extra engine call "
+                              "(recurring names and terms)",
+        "cli.auto_glossary": "automatic glossary: {n} term(s)",
+        "cli.auto_glossary_cached": "automatic glossary: {n} term(s) (cache)",
+        "cli.auto_glossary_failed": "warning: automatic glossary failed ({e}); continuing without it",
+    },
+    "es": {
+        "help.auto_glossary": "extrae un glosario del subtítulo con +1 llamada al motor "
+                              "(nombres y términos recurrentes)",
+        "cli.auto_glossary": "glosario automático: {n} término(s)",
+        "cli.auto_glossary_cached": "glosario automático: {n} término(s) (caché)",
+        "cli.auto_glossary_failed": "aviso: falló el glosario automático ({e}); sigo sin él",
+    },
+    "fr": {
+        "help.auto_glossary": "extrait un glossaire du sous-titre avec +1 appel au moteur "
+                              "(noms et termes récurrents)",
+        "cli.auto_glossary": "glossaire automatique : {n} terme(s)",
+        "cli.auto_glossary_cached": "glossaire automatique : {n} terme(s) (cache)",
+        "cli.auto_glossary_failed": "avertissement : le glossaire automatique a échoué ({e}) ; "
+                                   "je continue sans lui",
+    },
+    "de": {
+        "help.auto_glossary": "extrahiert ein Glossar aus dem Untertitel mit +1 Motoraufruf "
+                              "(wiederkehrende Namen und Begriffe)",
+        "cli.auto_glossary": "automatisches Glossar: {n} Begriff(e)",
+        "cli.auto_glossary_cached": "automatisches Glossar: {n} Begriff(e) (Cache)",
+        "cli.auto_glossary_failed": "Warnung: automatisches Glossar fehlgeschlagen ({e}); "
+                                   "fahre ohne fort",
+    },
+    "hi": {
+        "help.auto_glossary": "एक अतिरिक्त इंजन कॉल से सबटाइटल से शब्दावली निकालता है "
+                              "(बार-बार आने वाले नाम और शब्द)",
+        "cli.auto_glossary": "स्वचालित शब्दावली: {n} शब्द",
+        "cli.auto_glossary_cached": "स्वचालित शब्दावली: {n} शब्द (cache)",
+        "cli.auto_glossary_failed": "चेतावनी: स्वचालित शब्दावली विफल ({e}); इसके बिना जारी",
+    },
+    "ar": {
+        "help.auto_glossary": "يستخرج مسردًا من الترجمة باستدعاء إضافي واحد للمحرك "
+                              "(أسماء ومصطلحات متكررة)",
+        "cli.auto_glossary": "مسرد تلقائي: {n} مصطلح",
+        "cli.auto_glossary_cached": "مسرد تلقائي: {n} مصطلح (cache)",
+        "cli.auto_glossary_failed": "تحذير: فشل المسرد التلقائي ({e})؛ المتابعة بدونه",
+    },
+    "zh-CN": {
+        "help.auto_glossary": "用一次额外的引擎调用从字幕中提取术语表（反复出现的人名和术语）",
+        "cli.auto_glossary": "自动术语表：{n} 个术语",
+        "cli.auto_glossary_cached": "自动术语表：{n} 个术语（缓存）",
+        "cli.auto_glossary_failed": "警告：自动术语表失败（{e}）；继续不使用它",
+    },
+}
+
+_FORMATS_I18N = {
+    "pt-BR": {"help.input": "arquivo de entrada: .srt, .ass/.ssa ou .vtt"},
+    "en": {"help.input": "input file: .srt, .ass/.ssa or .vtt"},
+    "es": {"help.input": "archivo de entrada: .srt, .ass/.ssa o .vtt"},
+    "fr": {"help.input": "fichier d'entrée : .srt, .ass/.ssa ou .vtt"},
+    "de": {"help.input": "Eingabedatei: .srt, .ass/.ssa oder .vtt"},
+    "hi": {"help.input": "इनपुट फ़ाइल: .srt, .ass/.ssa या .vtt"},
+    "ar": {"help.input": "ملف الإدخال: .srt أو .ass/.ssa أو .vtt"},
+    "zh-CN": {"help.input": "输入文件：.srt、.ass/.ssa 或 .vtt"},
+}
+
+_FORMATS_I18N = {
+    "pt-BR": {"help.input": "arquivo de entrada: .srt, .ass/.ssa ou .vtt"},
+    "en": {"help.input": "input file: .srt, .ass/.ssa or .vtt"},
+    "es": {"help.input": "archivo de entrada: .srt, .ass/.ssa o .vtt"},
+    "fr": {"help.input": "fichier d'entrée : .srt, .ass/.ssa ou .vtt"},
+    "de": {"help.input": "Eingabedatei: .srt, .ass/.ssa oder .vtt"},
+    "hi": {"help.input": "इनपुट फ़ाइल: .srt, .ass/.ssa या .vtt"},
+    "ar": {"help.input": "ملف الإدخال: .srt أو .ass/.ssa أو .vtt"},
+    "zh-CN": {"help.input": "输入文件：.srt、.ass/.ssa 或 .vtt"},
+}
+
 CATALOGS = {"pt-BR": _PT_BR, "en": _EN, "es": _ES, "fr": _FR, "de": _DE, "hi": _HI, "ar": _AR, "zh-CN": _ZH_CN}
 for _lang, _help in (("pt-BR", _HELP_PT_BR), ("en", _HELP_EN), ("es", _HELP_ES)):
     CATALOGS[_lang].update(_help)
+for _lang, _extra in _RETIME.items():
+    CATALOGS[_lang].update(_extra)
+for _lang, _extra in _GLOSSARY_I18N.items():
+    CATALOGS[_lang].update(_extra)
+for _lang, _extra in _FORMATS_I18N.items():
+    CATALOGS[_lang].update(_extra)
+for _lang, _extra in _FORMATS_I18N.items():
+    CATALOGS[_lang].update(_extra)

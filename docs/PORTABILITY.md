@@ -41,12 +41,13 @@ Passos:
 | Motor | Como roda | Schema | Custo |
 |---|---|---|---|
 | `claude` | `claude -p --tools "" --safe-mode --no-session-persistence --system-prompt ... --json-schema ... <prompt>` (argv) | nativo | `total_cost_usd` |
-| `codex` | `codex exec --skip-git-repo-check --sandbox read-only --output-schema ... -o ... -` (stdin) | nativo | não informado |
-| `opencode` | `opencode run --format json [--model provider/model] [--agent ...]` (stdin) | não | não informado |
+| `codex` | `codex exec --skip-git-repo-check --sandbox read-only --ephemeral --output-schema ... -o ... -` (stdin) | nativo | não informado |
+| `opencode` | `opencode run --format json --archived [--model provider/model] [--agent ...]` (stdin) | não | não informado |
 | `generic` | `--engine-cmd` (stdin; `{prompt}`/`{model}` opcionais) | não | não informado |
 
-As flags de `codex`/`opencode` mudam com frequência: confirme na versão instalada antes
-de confiar no contrato acima.
+Validado em 2026-12-18 com `codex-cli 0.172.0` e `opencode v2.5.1` (testes live dos três
+motores passando). As flags mudam com frequência: confirme de novo na versão instalada
+antes de confiar no contrato acima.
 
 ## Configuração
 

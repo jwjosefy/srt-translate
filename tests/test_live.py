@@ -1,4 +1,4 @@
-"""Smoke test com o claude REAL (gasta API). Rode com: pytest -m live"""
+"""Smoke tests com os motores REAIS (gastam API). Rode com: pytest -m live"""
 
 import shutil
 
@@ -9,13 +9,16 @@ from srt_translate.cli import main
 
 pytestmark = pytest.mark.live
 
+ENGINES = ["claude", "codex", "opencode"]
 
-def test_live_translate_sample(tmp_path, fixtures):
-    if not shutil.which("claude"):
-        pytest.skip("claude não está no PATH")
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_live_translate_sample(engine, tmp_path, fixtures):
+    if not shutil.which(engine):
+        pytest.skip(f"{engine} não está no PATH")
     src = tmp_path / "SAMPLE.en.srt"
     shutil.copy(fixtures / "sample.srt", src)
-    assert main([str(src), "--target", "pt-BR", "--no-cache"]) == 0
+    assert main([str(src), "--target", "pt-BR", "--no-cache", "--engine", engine]) == 0
     out = srtio.read(tmp_path / "SAMPLE.pt-BR.srt")
     orig = srtio.read(src)
     assert [c.timing_line for c in out.cues] == [c.timing_line for c in orig.cues]

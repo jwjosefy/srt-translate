@@ -2,7 +2,7 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · [简体中文](README.zh-CN.md)
 
-Traduisez n'importe quel `.srt` dans n'importe quelle langue en utilisant un harness
+Traduisez n'importe quel `.srt`, `.ass`/`.ssa` ou `.vtt` dans n'importe quelle langue en utilisant un harness
 d'agent comme moteur de traduction : [Claude Code](https://claude.com/claude-code) (par
 défaut), Codex, OpenCode ou n'importe quelle commande (`--engine generic`). Python fait
 l'orchestration : découpage en lots, appels parallèles, validation, cache et remontage à
@@ -136,9 +136,11 @@ Options principales (`--help` les affiche toutes) :
 | `--context-cues` | 4 | cues voisines envoyées comme contexte en lecture seule |
 | `--context FILE` | config | synopsis, personnages, ton |
 | `--glossary FILE.tsv` | config | `source<TAB>cible` (voir `prompts/glossary.example.tsv`) |
+| `--auto-glossary` | | extrait un glossaire du sous-titre avec +1 appel au moteur |
 | `--max-budget-usd` | | plafond de coût nominal (seulement si le moteur rapporte le coût) |
 | `--strict` | | n'écrit pas la sortie si une cue a échoué |
 | `--max-cpl` / `--no-wrap` | 42 | les lignes trop longues sont rééquilibrées en deux (sauf dialogue `- A / - B`) |
+| `--split-long` / `--split-min-duration` | désactivé / 0.7 | divise les cues longues (CPS/CPL) et redistribue le temps (opt-in) |
 | `--no-out-bom` | | sortie UTF-8 sans BOM (par défaut avec BOM) |
 | `--ui-language` | config (`pt-BR`) | langue des messages/rapport/help : `en`, `pt-BR`, `es`, `fr`, `de`, `hi`, `ar`, `zh-CN` |
 | `--config` / `--no-config` | | utiliser un autre fichier / ignorer les fichiers de config |
@@ -219,10 +221,6 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
 
 - Nommez la sortie `<nom de la vidéo>.<lang>.srt`, p. ex. `.pt-BR.srt` (le défaut quand
   l'entrée est à côté de la vidéo).
-- Jellyfin traite `pt-br` et `por` comme des langues différentes. Si une bibliothèque
-  télécharge automatiquement des sous-titres `por` (plugin Open Subtitles), elle continuera
-  à récupérer un `.por.srt` (souvent du portugais européen) à côté de votre `.pt-BR.srt`.
-  Retirez `Portuguese` des langues de téléchargement de la bibliothèque.
 
 ## Comment ça marche
 
@@ -268,7 +266,7 @@ AGENTS.md           instructions pour Codex/OpenCode/autres harnesses qui lisent
 scripts/            extract_srt.py (raccourci pour `srt-translate extract`)
 prompts/            glossary.example.tsv
 tests/              tests hors ligne (fake_claude.py / fake_generic.py remplacent les moteurs)
-docs/               plan et journal de décisions, en portugais (PLAN.v2.md, section 14)
+docs/               plan et journal de décisions, en portugais (PLAN.md, section 14)
 ```
 
 ## Tests

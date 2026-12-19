@@ -70,6 +70,7 @@ class Outcome:
     warnings: list[tuple[Cue, str, list[str]]]
     stats: Stats
     budget_hit: bool = False
+    splits: list = field(default_factory=list)
 
 
 class FatalError(Exception):

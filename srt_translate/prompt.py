@@ -32,6 +32,28 @@ SCHEMA = {
 }
 SCHEMA_JSON = json.dumps(SCHEMA, separators=(",", ":"))
 
+# Glossário automático (--auto-glossary): schema próprio e versão do prompt.
+GLOSSARY_PROMPT_VERSION = 1
+GLOSSARY_MAX_TERMS = 40
+GLOSSARY_SAMPLE_CHARS = 8000
+GLOSSARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "terms": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"source": {"type": "string"}, "target": {"type": "string"}},
+                "required": ["source", "target"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["terms"],
+    "additionalProperties": False,
+}
+GLOSSARY_SCHEMA_JSON = json.dumps(GLOSSARY_SCHEMA, separators=(",", ":"))
+
 # Marcador que separa a instrução do payload no prompt do usuário (o fake_claude depende dele).
 INPUT_MARKER = "INPUT:\n"
 
@@ -104,6 +126,46 @@ def build_user_prompt(payload: dict) -> str:
         f"Translate the {n} item(s) in \"cues\" from {src} into {tgt}, following your rules. "
         f"Every \"text\" you return must be written in {tgt}. "
         f"Return exactly {n} translation(s), one per id.\n\n"
+        + INPUT_MARKER
+        + json.dumps(payload, ensure_ascii=False, indent=None)
+    )
+
+
+def sample_cues(cues: list[Cue], max_chars: int = GLOSSARY_SAMPLE_CHARS,
+                max_cues: int = 60) -> list[Cue]:
+    """Amostra estratificada do arquivo: cues espaçadas, dentro de um orçamento."""
+    if not cues:
+        return []
+    step = max(1, len(cues) // max_cues)
+    picked, size = [], 0
+    for cue in cues[::step]:
+        text = cue.text.strip()
+        if not text or size + len(text) > max_chars:
+            continue
+        picked.append(cue)
+        size += len(text)
+    return picked or cues[:1]
+
+
+def build_glossary_payload(cues: list[Cue], source: str, target: str) -> dict:
+    return {
+        "task": "glossary",
+        "source_language": language_name(source),
+        "target_language": language_name(target),
+        "cues": [{"id": c.pos, "text": c.text} for c in cues],
+    }
+
+
+def build_glossary_prompt(payload: dict) -> str:
+    n = len(payload["cues"])
+    src, tgt = payload["source_language"], payload["target_language"]
+    return (
+        f"Build a translation glossary from {src} into {tgt} for the {n} subtitle "
+        f"line(s) in \"cues\". Extract recurring proper names, invented terms, forms of "
+        f"address and key repeated phrases. For each term give \"source\" exactly as "
+        f"written and \"target\", the preferred {tgt} rendering (an empty target means "
+        f"keep it unchanged). Return at most {GLOSSARY_MAX_TERMS} terms, most important "
+        "first, as JSON {\"terms\": [{\"source\": ..., \"target\": ...}]}.\n\n"
         + INPUT_MARKER
         + json.dumps(payload, ensure_ascii=False, indent=None)
     )

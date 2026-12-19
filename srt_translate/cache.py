@@ -57,3 +57,23 @@ class Cache:
         if self.root and self.root.exists():
             shutil.rmtree(self.root)
             self.root.mkdir(parents=True, exist_ok=True)
+
+    # ---------- entradas genéricas (ex.: glossário automático) ----------
+
+    def get_json(self, key: str):
+        if not self.root:
+            return None
+        try:
+            return json.loads(self._path(key).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def put_json(self, key: str, obj) -> None:
+        if not self.root:
+            return
+        path = self._path(key)
+        with self._lock:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, path)

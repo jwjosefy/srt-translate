@@ -7,12 +7,13 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, config_cmd, extract, resync, setup_cmd, srtio
+from . import __version__, config_cmd, extract, resync, retime, setup_cmd, srtio
 from .cache import Cache
 from .chunker import Chunker, serialized_size
 from .config import DEFAULT_UI_LANGUAGE, UI_LANGUAGES, ConfigError
 from .config import resolve as resolve_config
-from .engines import EngineError, create_engine, default_model, engine_names
+from .engines import AUTH, FATAL, EngineError, create_engine, default_model, engine_names
+from .glossary import extract_glossary, write_glossary
 from .i18n import LocalizedParser, language_from_argv, set_language, t
 from .pipeline import FatalError, Options, Pipeline
 from .prompt import FILENAME_LANG_CODES, build_payload, build_user_prompt, system_prompt
@@ -72,12 +73,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--context-cues", type=int, default=4, help=t("help.context_cues"))
     p.add_argument("--context", type=Path, help=t("help.context"))
     p.add_argument("--glossary", type=Path, help=t("help.glossary"))
+    p.add_argument("--auto-glossary", action="store_true", help=t("help.auto_glossary"))
     p.add_argument("--timeout", type=float, default=300, help=t("help.timeout"))
     p.add_argument("--retries", type=int, default=3, help=t("help.retries"))
     p.add_argument("--max-budget-usd", type=float, help=t("help.max_budget"))
     p.add_argument("--strict", action="store_true", help=t("help.strict"))
     p.add_argument("--max-cpl", type=int, default=42, help=t("help.max_cpl"))
     p.add_argument("--no-wrap", dest="wrap", action="store_false", help=t("help.no_wrap"))
+    p.add_argument("--split-long", action="store_true", help=t("help.split_long"))
+    p.add_argument("--split-min-duration", type=float, default=0.7, metavar="S",
+                   help=t("help.split_min_duration"))
     p.add_argument("--max-cps", type=float, default=21, help=t("help.max_cps"))
     bom = p.add_mutually_exclusive_group()
     bom.add_argument("--out-bom", dest="bom", action="store_true", default=True, help=t("help.out_bom"))
@@ -161,15 +166,6 @@ def main(argv: list[str] | None = None) -> int:
         _err(t("cli.os_error", e=e))
         return EXIT_USAGE
 
-    opts = Options(
-        source=args.source, target=target, engine=engine_name, model=model, jobs=jobs,
-        batch_chars=args.batch_chars, batch_max_cues=args.batch_max_cues,
-        context_cues=args.context_cues, retries=args.retries, max_budget_usd=args.max_budget_usd,
-        max_cpl=args.max_cpl, max_cps=args.max_cps, wrap=args.wrap, glossary=glossary, context=context,
-        verbose=args.verbose,
-    )
-    chunker = Chunker(srt.cues, opts.batch_chars, opts.batch_max_cues, opts.context_cues)
-
     try:
         runner = create_engine(engine_name, command=cfg.get("engine_cmd"), model=model,
                                system_prompt=system_prompt(), timeout=args.timeout)
@@ -178,6 +174,9 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
 
     if args.dry_run:
+        opts = _options(args, target=target, engine_name=engine_name, model=model, jobs=jobs,
+                        glossary=glossary, context=context)
+        chunker = Chunker(srt.cues, opts.batch_chars, opts.batch_max_cues, opts.context_cues)
         try:
             return _dry_run(args, srt, chunker, opts, output, runner, cfg, ui_language)
         finally:
@@ -187,6 +186,26 @@ def main(argv: list[str] | None = None) -> int:
     cache = Cache(None if args.no_cache else cache_dir)
     if args.clear_cache:
         cache.clear()
+
+    if args.auto_glossary:
+        try:
+            auto = extract_glossary(runner, cache, engine=engine_name, model=model,
+                                    source=args.source, target=target, cues=srt.cues,
+                                    log=_err)
+        except EngineError as e:
+            if e.kind in (AUTH, FATAL):
+                runner.cleanup()
+                _err(t("cli.fatal", e=e.message))
+                return EXIT_FATAL
+            _err(t("cli.auto_glossary_failed", e=e.message))
+            auto = {}
+        if auto:
+            glossary = {**auto, **glossary}  # o glossário manual vence
+            write_glossary(output.with_name(output.stem + ".glossary.tsv"), auto)
+
+    opts = _options(args, target=target, engine_name=engine_name, model=model, jobs=jobs,
+                    glossary=glossary, context=context)
+    chunker = Chunker(srt.cues, opts.batch_chars, opts.batch_max_cues, opts.context_cues)
 
     _err(t("cli.run_header", name=args.input.name, cues=len(srt.cues),
            translatable=len(chunker.translatable), batches=len(chunker.batches()),
@@ -203,11 +222,16 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         runner.cleanup()
 
-    data = srtio.dumps(srt, outcome.texts, encoding="utf-8", bom=args.bom)
-    structural = structural_check(srt, data)
+    out_srt, out_texts = srt, outcome.texts
+    if args.split_long:
+        out_srt, out_texts, outcome.splits = retime.apply(
+            srt, outcome.texts, max_cpl=args.max_cpl, max_cps=args.max_cps,
+            min_ms=max(100, round(args.split_min_duration * 1000)))
+    data = srtio.dumps(out_srt, out_texts, encoding="utf-8", bom=args.bom)
+    structural = structural_check(out_srt, data)
     write = not structural and not (args.strict and outcome.failures)
     if write:
-        srtio.write(output, srt, outcome.texts, bom=args.bom)
+        srtio.write(output, out_srt, out_texts, bom=args.bom)
 
     report = build_report(input_path=args.input, output_path=output, opts=opts, srt=srt,
                           translatable=len(chunker.translatable), outcome=outcome,
@@ -231,6 +255,15 @@ def main(argv: list[str] | None = None) -> int:
     if structural:
         return EXIT_FATAL
     return EXIT_PARTIAL if outcome.failures else EXIT_OK
+
+
+def _options(args, *, target, engine_name, model, jobs, glossary, context) -> Options:
+    return Options(
+        source=args.source, target=target, engine=engine_name, model=model, jobs=jobs,
+        batch_chars=args.batch_chars, batch_max_cues=args.batch_max_cues,
+        context_cues=args.context_cues, retries=args.retries,
+        max_budget_usd=args.max_budget_usd, max_cpl=args.max_cpl, max_cps=args.max_cps,
+        wrap=args.wrap, glossary=glossary, context=context, verbose=args.verbose)
 
 
 def _dry_run(args, srt, chunker, opts, output, runner, cfg, ui_language) -> int:

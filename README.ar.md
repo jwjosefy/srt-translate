@@ -2,7 +2,7 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · **العربية** · [简体中文](README.zh-CN.md)
 
-ترجم أي `.srt` إلى أي لغة باستخدام harness وكيل كمحرك ترجمة:
+ترجم أي `.srt` أو `.ass`/`.ssa` أو `.vtt` إلى أي لغة باستخدام harness وكيل كمحرك ترجمة:
 [Claude Code](https://claude.com/claude-code) (الافتراضي)، Codex، OpenCode أو أي أمر
 (`--engine generic`). يتولى Python التنسيق: تقسيم الدفعات، الاستدعاءات المتوازية،
 التحقق، الـ cache وإعادة التركيب من **الملف الأصلي**، لذا يبقى ترقيم الـ cues
@@ -129,9 +129,11 @@ srt-translate EP01.srt --source pt-BR --target en -o EP01.en.srt
 | `--context-cues` | 4 | cues مجاورة تُرسل كسياق للقراءة فقط |
 | `--context FILE` | config | ملخص، شخصيات، نبرة |
 | `--glossary FILE.tsv` | config | `المصدر<TAB>الهدف` (انظر `prompts/glossary.example.tsv`) |
+| `--auto-glossary` | | يستخرج مسردًا من الترجمة باستدعاء إضافي للمحرك |
 | `--max-budget-usd` | | سقف تكلفة اسمي (فقط إن أعلن المحرك التكلفة) |
 | `--strict` | | لا يكتب المخرجات إن فشلت أي cue |
 | `--max-cpl` / `--no-wrap` | 42 | الأسطر الطويلة تُقسم إلى سطرين (عدا حوار `- A / - B`) |
+| `--split-long` / `--split-min-duration` | متوقف / 0.7 | يقسّم الـ cues الطويلة (CPS/CPL) ويعيد توزيع الوقت (opt-in) |
 | `--no-out-bom` | | مخرجات UTF-8 بدون BOM (الافتراضي مع BOM) |
 | `--ui-language` | config (`pt-BR`) | لغة الرسائل/التقرير/help: `en`، `pt-BR`، `es`، `fr`، `de`، `hi`، `ar`، `zh-CN` |
 | `--config` / `--no-config` | | ملف إعدادات آخر / تجاهل ملفات الإعدادات |
@@ -209,9 +211,6 @@ Get-ChildItem "D:\Series\Show" -Recurse -Filter *.mkv | ForEach-Object {
 
 - سمِّ المخرجات `<اسم الفيديو>.<lang>.srt`، مثل `.pt-BR.srt` (الافتراضي عندما يكون
   الإدخال بجانب الفيديو).
-- يعامل Jellyfin `pt-br` و `por` كلغتين مختلفتين. إذا كانت المكتبة تنزّل ترجمات `por`
-  تلقائيًا (إضافة Open Subtitles)، فستظل تجلب `.por.srt` (غالبًا برتغالية أوروبية) بجانب
-  `.pt-BR.srt`. أزل `Portuguese` من لغات التنزيل في المكتبة.
 
 ## كيف يعمل
 
@@ -253,7 +252,7 @@ AGENTS.md           تعليمات لـ Codex/OpenCode وغيرها من harness
 scripts/            extract_srt.py (اختصار لـ `srt-translate extract`)
 prompts/            glossary.example.tsv
 tests/              اختبارات دون اتصال (fake_claude.py / fake_generic.py بدل المحركات)
-docs/               خطة التصميم وسجل القرارات، بالبرتغالية (PLAN.v2.md، القسم 14)
+docs/               خطة التصميم وسجل القرارات، بالبرتغالية (PLAN.md، القسم 14)
 ```
 
 ## الاختبارات

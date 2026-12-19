@@ -148,6 +148,11 @@ def build_report(*, input_path, output_path, opts, srt: SrtFile, translatable: i
     ]
     if outcome.budget_hit:
         lines.append(t("report.budget_hit"))
+    if outcome.splits:
+        lines += ["", t("report.splits_section"), "-" * 60]
+        for split in outcome.splits:
+            lines.append(t("report.split_line", n=split.cue.srt_index, parts=split.parts,
+                           extra=f"{split.extended_ms / 1000:+.1f}"))
     alert = untranslated_alert(outcome, opts.target)
     if alert:
         lines.append(alert)

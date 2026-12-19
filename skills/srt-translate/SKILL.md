@@ -5,16 +5,16 @@ description: Translate .srt subtitles for movies and TV series into any language
 
 # srt-translate
 
-`srt-translate` translates `.srt` files with an agent harness (Claude Code, Codex,
-OpenCode, or any command) as the engine, while Python handles batching, validation,
-caching and reassembly. Numbering and timestamps are copied from the original file, so
-a translation never changes timing.
+`srt-translate` translates `.srt`, `.ass`/`.ssa` and `.vtt` files with an agent harness
+(Claude Code, Codex, OpenCode, or any command) as the engine, while Python handles
+batching, validation, caching and reassembly. Numbering and timestamps are copied from
+the original file, so a translation never changes timing. Output is always `.srt`.
 
 Commands:
 
 | Command | Purpose |
 |---|---|
-| `srt-translate FILE.srt --target LANG` | translate (writes `FILE.<LANG>.srt` + `.report.txt`) |
+| `srt-translate FILE --target LANG` | translate `.srt`, `.ass`/`.ssa` or `.vtt` (writes `FILE.<LANG>.srt` + `.report.txt`) |
 | `srt-translate extract VIDEO [--list]` | extract an embedded text subtitle track (needs FFmpeg) |
 | `srt-translate resync FILE.srt ...` | fix timing (reference subtitle, measured points, or fps/offset) |
 
@@ -68,7 +68,8 @@ Run `srt-translate setup` to choose the engine, model and languages once.
 Most mistakes happen here, so check before spending anything.
 
 1. Look next to the video, in a `Subs/` folder, and inside the video:
-   `srt-translate extract VIDEO --list`.
+   `srt-translate extract VIDEO --list`. External subtitles may be `.srt`, `.ass`/`.ssa`
+   or `.vtt`; the translator accepts all three (output is always `.srt`).
 2. Prefer the full dialogue track. Avoid *forced* tracks (only foreign-language lines, few
    cues) and *SDH* tracks (`[door slams]`, speaker names) unless nothing else exists; if
    you have to use SDH, tell the user the translation will include those annotations.
@@ -158,9 +159,6 @@ carry it over.
 ## 8. Media servers
 
 - Jellyfin and Plex read `<video name>.<lang>.srt`; use region codes like `pt-BR`.
-- Jellyfin treats `pt-br` and `por` as different languages. If the library auto-downloads
-  `por` subtitles (Open Subtitles plugin), it will keep fetching a Portuguese (often
-  European) file next to the user's `pt-BR` one. Suggest removing that download language.
 - After adding, removing or retiming subtitle files, a library rescan (or "refresh
   metadata" on the item) makes the server notice.
 

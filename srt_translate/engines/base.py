@@ -37,6 +37,7 @@ class EngineResult:
     translations: list[dict]
     cost_usd: float | None = None   # None quando o harness não reporta custo
     raw: dict = field(default_factory=dict)
+    data: dict | list | None = None  # saída estruturada crua (schema alternativo)
 
 
 @runtime_checkable
@@ -45,7 +46,7 @@ class Engine(Protocol):
     default_model: str | None
     reports_cost: bool
 
-    def run(self, prompt: str) -> EngineResult: ...
+    def run(self, prompt: str, schema: str | None = None) -> EngineResult: ...
     def fits(self, prompt: str) -> bool: ...
     def cleanup(self) -> None: ...
 
@@ -164,6 +165,46 @@ def extract_translations(text: str) -> list[dict] | None:
             if nested:
                 return nested
     return None
+
+
+def extract_json(text: str):
+    """Primeiro objeto/array JSON válido encontrado no texto (puro, cercado ou embutido)."""
+    if not text:
+        return None
+    seen = set()
+    candidates = [text]
+    candidates += [m.group(1) for m in _FENCE_RE.finditer(text)]
+    if len(text) <= 500_000:
+        candidates += list(_json_slices(text))
+    for candidate in candidates:
+        candidate = candidate.strip()
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        try:
+            return json.loads(candidate)
+        except ValueError:
+            continue
+    return None
+
+
+def extract_terms(obj) -> dict[str, str]:
+    """Normaliza a saída do glossário: {"terms":[{source,target}]}, {src: tgt} ou [[src,tgt]]."""
+    terms: dict[str, str] = {}
+    if isinstance(obj, dict) and isinstance(obj.get("terms"), list):
+        for item in obj["terms"]:
+            if isinstance(item, dict) and isinstance(item.get("source"), str) and item["source"].strip():
+                target = item.get("target")
+                terms[item["source"].strip()] = target.strip() if isinstance(target, str) else ""
+    elif isinstance(obj, dict) and obj and all(isinstance(k, str) and isinstance(v, str)
+                                               for k, v in obj.items()):
+        terms = {k.strip(): v.strip() for k, v in obj.items() if k.strip()}
+    elif isinstance(obj, list):
+        for item in obj:
+            if isinstance(item, (list, tuple)) and len(item) == 2 \
+                    and all(isinstance(x, str) for x in item) and item[0].strip():
+                terms[item[0].strip()] = item[1].strip()
+    return terms
 
 
 def argv_size(args: list[str]) -> int:
